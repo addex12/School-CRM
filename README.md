@@ -1,274 +1,278 @@
+<a id="top"></a>
+
+<div align="center">
+
 # 🏫 School CRM System
 
-[![DeepScan grade](https://deepscan.io/api/teams/26555/projects/29184/branches/938393/badge/grade.svg)](https://deepscan.io/dashboard#view=project&pid=29184&bid=938393)
-[![DeepSource](https://app.deepsource.com/gh/addex12/School-CRM.svg/?label=code+coverage&show_trend=true&token=iL-CJ9qbONuuyfYBYy26FIxq)](https://app.deepsource.com/gh/addex12/School-CRM/)
-[![DeepSource](https://app.deepsource.com/gh/addex12/School-CRM.svg/?label=active+issues&show_trend=true&token=iL-CJ9qbONuuyfYBYy26FIxq)](https://app.deepsource.com/gh/addex12/School-CRM/)
-[![GitHub stars](https://img.shields.io/github/stars/addex12/School-CRM?style=social)](https://github.com/addex12/School-CRM/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/addex12/School-CRM?style=social)](https://github.com/addex12/School-CRM/network/members)
-[![GitHub last commit](https://img.shields.io/github/last-commit/addex12/School-CRM?color=blue)](https://github.com/addex12/School-CRM/commits/main)
-[![GitHub contributors](https://img.shields.io/github/contributors/addex12/School-CRM)](https://github.com/addex12/School-CRM/graphs/contributors)
-[![GitHub issues](https://img.shields.io/github/issues/addex12/School-CRM)](https://github.com/addex12/School-CRM/issues)
-[![GitHub pull requests](https://img.shields.io/github/issues-pr/addex12/School-CRM)](https://github.com/addex12/School-CRM/pulls)
-[![GitHub releases](https://img.shields.io/github/v/release/addex12/School-CRM?include_prereleases)](https://github.com/addex12/School-CRM/releases)
-[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/website-flipperschool.com-blue)](https://crm.flipperschool.com)
-[![Demo](https://img.shields.io/badge/demo-live-green)](https://crm.flipperschool.com)
-[![Twitter Follow](https://img.shields.io/twitter/follow/eleganceict1?style=social)](https://twitter.com/eleganceict1)
-[![Dependabot Updates](https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates)
-[![Automatic Dependency Submission](https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg)](https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission)
-[![Dev Environment Prebuilds](https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds/badge.svg)](https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds)
+### **Open-Source School Management, Survey Builder, Ticketing & Stakeholder Portal**
+
+*Manage students, teachers, parents, classes, drag-and-drop surveys, support tickets, announcements, and analytics from one unified PHP + MySQL + JavaScript platform.*
+
+<p>
+  <a href="https://addex12.github.io/School-CRM/"><img src="https://img.shields.io/badge/🚀_Try_Live_Demo-Launch_Interactive_Preview-2563eb?style=for-the-badge" alt="Try Live Interactive School CRM Demo" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/ci.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI Status" /></a>
+  <a href="https://github.com/addex12/School-CRM/stargazers"><img src="https://img.shields.io/github/stars/addex12/School-CRM?style=for-the-badge&color=f59e0b" alt="GitHub Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-16a34a?style=for-the-badge" alt="Apache 2.0 License" /></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/PHP-8.2+-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.2+" />
+  <img src="https://img.shields.io/badge/MySQL-MariaDB-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL / MariaDB" />
+  <img src="https://img.shields.io/badge/JavaScript-AJAX_%26_Chart.js-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/Node.js-Express_API-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js Express" />
+  <a href="https://github.com/addex12/School-CRM/commits/develop"><img src="https://img.shields.io/github/last-commit/addex12/School-CRM/develop?style=flat-square" alt="Last Commit" /></a>
+  <a href="https://github.com/addex12/School-CRM/issues"><img src="https://img.shields.io/github/issues/addex12/School-CRM?style=flat-square" alt="Open Issues" /></a>
+  <a href="https://github.com/addex12/School-CRM/releases"><img src="https://img.shields.io/github/v/release/addex12/School-CRM?include_prereleases&style=flat-square" alt="Latest Release" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg" alt="Dependabot Updates" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg" alt="Automatic Dependency Submission" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds"><img src="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds/badge.svg" alt="Dev Environment Prebuilds" /></a>
+</p>
+
+<p>
+  <a href="#-live-interactive-demo">Live Demo</a> •
+  <a href="#-key-features">Features</a> •
+  <a href="#-screenshots-gallery">Screenshots</a> •
+  <a href="#-architecture">Architecture</a> •
+  <a href="#-installation--hosting">Installation & Hosting</a> •
+  <a href="#-managed-hosting--commercial-services">Commercial Support</a> •
+  <a href="#-contributing">Contributing</a>
+</p>
+
+<p>
+  <a href="https://github.com/addex12/School-CRM/issues/new?template=bug_report.yml"><img src="https://img.shields.io/badge/🐛_Report_Bug-dc2626?style=flat-square" alt="Report Bug" /></a>
+  <a href="https://github.com/addex12/School-CRM/issues/new?template=feature_request.yml"><img src="https://img.shields.io/badge/✨_Request_Feature_or_Hosting-0d9488?style=flat-square" alt="Feature or Hosting Inquiry" /></a>
+  <a href="https://github.com/addex12/School-CRM/wiki"><img src="https://img.shields.io/badge/📖_Read_Wiki-4f46e5?style=flat-square" alt="Documentation Wiki" /></a>
+</p>
+
+</div>
 
 ---
 
-## Overview
-
-**School CRM** is a modern, full-featured, open-source School Management and CRM system built with PHP, MySQL, and JavaScript. It is designed for schools, colleges, and educational institutions to manage users, surveys, tickets, feedback, announcements, knowledge base, and more, with a beautiful, responsive, and interactive UI.
-
----
-
-## 📦 Release Version
-
-**Current Production Release:**  
-[![](https://img.shields.io/github/v/release/addex12/School-CRM)](https://github.com/addex12/School-CRM/releases)
-
-See all releases and changelogs here:  
-👉 [https://github.com/addex12/School-CRM/releases/](https://github.com/addex12/School-CRM/releases/)
+> [!NOTE]
+> **Live Interactive Browser Preview:** Try **School CRM** instantly without installing PHP or MySQL! Launch the **[Interactive Live Demo on GitHub Pages](https://addex12.github.io/School-CRM/)** (`demo/index.html`) to switch between **Admin**, **Teacher**, **Student**, and **Parent** views, create surveys, manage support tickets, and export user CSVs right in your browser.
 
 ---
 
-## 🚀 Features
+## 👋 Overview
 
-### User Management
-- Role-based access control (Admin, Teacher, Student, Parent, etc.)
-- Add, edit, delete, and bulk import users (CSV)
-- Active/online user tracking and management
-- User profile management and password reset
-- Bulk actions: status, role, export, delete
+**School CRM** is a full-featured, open-source **School Management System & Education CRM** built with **PHP 8.2+**, **MySQL/MariaDB**, **JavaScript (AJAX / Chart.js)**, and a **Node.js / Express** API layer. Inspired by clean ERPNext-style workspaces, it unifies school administration, parent-teacher communication, student feedback surveys, support ticketing, and audit trails.
 
-### Survey Management
-- Create, edit, and manage surveys with categories and roles
-- Assign surveys to specific roles or make public
-- Survey builder with drag-and-drop (JS)
-- Survey statistics, participation charts, and export
-- User dashboard for available, completed, and pending surveys
-- Survey responses view and export
-
-### Ticketing & Support
-- Support ticket system for users (students, parents, teachers)
-- Admin ticket management: assign, resolve, close, delete
-- Ticket responses and status tracking
-- Knowledge base for self-service support
-
-### Communication
-- Internal messaging/chat system
-- Announcements (public or targeted to roles)
-- Bulk email to user categories or imported emails (CSV)
-- Feedback submission and management
-
-### Dashboard & Analytics
-- ERPNext-inspired, responsive dashboards for users and admins
-- Real-time stats: students, teachers, parents, users, tickets, surveys
-- Recent activity logs, feedback, and tickets
-- Interactive charts (Chart.js) for survey participation, feedback ratings, ticket status
-
-### Classes & Curriculum
-- Manage classes, sections, curriculums, and class levels
-- Assign students and teachers to classes/sections
-
-### Audit & Logs
-- Audit trail and system logs for accountability
-- Activity logs, error logs, and log clearing (manual/scheduled)
-- Downloadable logs and backup
-
-### Backup & Restore
-- Full system backup (database + files) and restore
-- Downloadable backup archives
-
-### Security & Best Practices
-- CSRF protection, input validation, and prepared statements
-- Session management and authentication
-- Apache 2.0 licensed
-
-### Developer & Extensibility
-- Modular codebase (MVC-inspired)
-- RESTful backend API (Node.js/Express for AI integration)
-- Easy to extend with new modules and integrations
+> [!TIP]
+> **Looking for turnkey school hosting?** Need School CRM installed on your school's own domain or subdomain (such as `yourschool.eleganceict.com`) with automated backups, custom branding, and CSV onboarding? Reach out at **[gizawadugna@gmail.com](mailto:gizawadugna@gmail.com)**!
 
 ---
 
-## 📦 Folder Structure
+## 🚀 Live Interactive Demo
 
+| Environment | Access Link | What's Included |
+| --- | --- | --- |
+| **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Static browser simulator with Admin/Teacher/Student/Parent role switcher, survey launcher, ticket workflow & CSV export. |
+| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | Full MySQL persistence (`db.sql`), PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
+
+---
+
+## ✨ Key Features
+
+| Module | Capabilities |
+| --- | --- |
+| **👥 User & Role Management** | Role-based access control (**Admin, Teacher, Student, Parent**), CSV bulk user import/export, active-user tracking, and profile/password management. |
+| **📝 Survey Builder & Analytics** | Drag-and-drop survey builder (`survey_builder.php`), role-targeted or public surveys, participation charts, and response exports (`CSV` / `JSON`). |
+| **🎫 Ticketing & Knowledge Base** | Helpdesk tickets for students, parents, and teachers with status tracking (`open`, `in_progress`, `on_hold`, `resolved`) and self-service KB. |
+| **📢 Communication Suite** | Internal messaging, role-targeted announcements, feedback management, and bulk email via **PHPMailer**. |
+| **📊 ERP-Inspired Dashboards** | Real-time counters (students, teachers, parents, tickets, active/completed surveys) and **Chart.js** data visualizations. |
+| **📚 Classes & Curriculum** | Manage classes, sections, curriculums, and student/teacher assignments. |
+| **🛡️ Security, Audit & Backups** | CSRF protection, prepared PDO queries, strict session cookies, security headers, activity/audit logs, and archive backup/restore. |
+| **🔌 Node.js / Express API** | Modular REST API backend (`backend/server.js`) for external integrations and AI extensions. |
+
+---
+
+## 📸 Screenshots Gallery
+
+<details open>
+<summary><b>🖥️ Admin Dashboard & Analytics (Click to collapse)</b></summary>
+
+<p align="center">
+  <img src="Screenshots/admin-dashboard.png" alt="School CRM Admin Dashboard" width="760" />
+</p>
+
+| Survey Builder | Survey Statistics |
+| :---: | :---: |
+| <img src="Screenshots/survey-builder.png" alt="Drag-and-Drop Survey Builder" width="380" /> | <img src="Screenshots/survey-statistics.png" alt="Survey Participation Statistics" width="380" /> |
+
+</details>
+
+<details>
+<summary><b>👥 Users, Messaging, Ticketing & Login Screens (Click to expand)</b></summary>
+
+| User Management | Active Users |
+| :---: | :---: |
+| <img src="Screenshots/admin-user-mgmt.png" alt="Admin User Management" width="380" /> | <img src="Screenshots/admin-active-users%20lists.png" alt="Active Users List" width="380" /> |
+
+| Admin Messaging | Announcements |
+| :---: | :---: |
+| <img src="Screenshots/admin-messaging.png" alt="Internal School Messaging" width="380" /> | <img src="Screenshots/admin-announcements.png" alt="School Announcements" width="380" /> |
+
+| Bulk Email | Feedback Management |
+| :---: | :---: |
+| <img src="Screenshots/admin-bulk%20email.png" alt="Bulk Email Tool" width="380" /> | <img src="Screenshots/admin-feedback-mgmt.png" alt="Feedback Management" width="380" /> |
+
+| Survey Responses | Login Portal |
+| :---: | :---: |
+| <img src="Screenshots/admin-survey-response.png" alt="Survey Responses View" width="380" /> | <img src="Screenshots/login.png" alt="School CRM Login Portal" width="380" /> |
+
+</details>
+
+---
+
+## 🗺️ Architecture
+
+```mermaid
+flowchart TB
+    Users(["👥 Admin · Teacher · Student · Parent"])
+
+    subgraph Web["School CRM Web Platform"]
+        Auth["🔐 Security & RBAC<br/>index.php · login.php · OAuth"]
+        Admin["🛠️ Admin Workspace<br/>admin/dashboard.php · survey_builder.php · support_tickets.php"]
+        Portal["🎓 User Portal<br/>user/dashboard.php · survey.php · messages.php"]
+        Demo["🌐 Static Live Demo<br/>demo/index.html (GitHub Pages)"]
+    end
+
+    subgraph Data["Services & Storage"]
+        DB[("🗄️ MySQL / MariaDB<br/>db.sql + migrations/")]
+        Libs["📦 Composer Packages<br/>PHPMailer · mPDF · PhpSpreadsheet"]
+        Node["⚡ Node.js / Express API<br/>backend/server.js"]
+    end
+
+    Users --> Web
+    Auth --> Admin
+    Auth --> Portal
+    Admin --> DB
+    Portal --> DB
+    Admin --> Libs
+    Node --> DB
 ```
+
+<details>
+<summary><b>📂 Repository Structure (Click to expand)</b></summary>
+
+```text
 School-CRM/
-├── admin/                # Admin panel, dashboards, management modules
-├── assets/               # CSS, JS, images, icons
-├── backend/              # Node.js/Express backend for AI/API
-├── includes/             # Shared PHP includes (auth, config, db, etc.)
-├── migrations/           # SQL migration scripts
-├── user/                 # User-facing dashboard and modules
-├── backups/              # System backup archives
-├── logs/                 # System and activity logs
-├── config/               # JSON configs for dashboard, sidebar, etc.
-├── LICENSE               # Apache 2.0 License
-├── README.md             # This file
-└── ...                   # Other PHP entry points and scripts
+├── .github/
+│   ├── ISSUE_TEMPLATE/       # Bug reports & feature/hosting inquiry forms
+│   ├── workflows/            # CI PHP/Demo checks, CodeQL & GitHub Pages demo deploy
+│   ├── CODEOWNERS
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── dependabot.yml
+├── admin/                    # Admin dashboard, users, surveys, tickets, logs, backups
+├── api/                      # PHP AJAX & JSON endpoints
+├── assets/                   # CSS, JS, and UI configuration
+├── backend/                  # Node.js / Express REST API (server.js, db.js)
+├── demo/                     # Static interactive GitHub Pages live demo
+├── includes/                 # Shared auth, database, and helper modules
+├── migrations/               # Database migration scripts
+├── PHPMailer/ & PhpSpreadsheet/
+├── Screenshots/              # Production UI screenshots
+├── user/                     # Student, teacher & parent portal pages
+├── composer.json             # PHP 8.2+ dependencies
+├── db.sql                    # Initial MySQL / MariaDB schema
+└── LICENSE                   # Apache License 2.0
 ```
 
----
-
-## 🛠️ Tech Stack
-
-- PHP 7.4+ (Backend)
-- MySQL/MariaDB (Database)
-- JavaScript (Frontend, AJAX, Chart.js)
-- Node.js/Express (AI/REST API integration)
-- HTML5, CSS3 (Responsive, adugna-inspired UI)
-- FontAwesome, Bootstrap Icons
+</details>
 
 ---
 
-## 📋 Installation
+## 🛠️ Installation & Hosting
 
-1. **Clone the repository:**
+<details open>
+<summary><b>💻 Local Development Setup (PHP 8.2+ & MySQL)</b></summary>
+
+1. **Clone & install PHP dependencies:**
    ```bash
    git clone https://github.com/addex12/School-CRM.git
+   cd School-CRM
+   composer install
    ```
-2. **Configure your database:**
-   - Import `db.sql` into MySQL/MariaDB using your preferred tool (e.g., phpMyAdmin or MySQL CLI).
-   - Update `/includes/config.php` with your DB credentials.
+2. **Import the database:**
+   Create a MySQL/MariaDB database and import [`db.sql`](db.sql) via phpMyAdmin or CLI:
+   ```bash
+   mysql -u root -p school_crm < db.sql
+   ```
+3. **Configure database credentials:**
+   Update `includes/config.php` with your database host, name, username, and password.
+4. **Set writable directories & start local server:**
+   ```bash
+   mkdir -p backups logs uploads
+   chmod -R 755 backups logs uploads
+   php -S localhost:8080
+   ```
+5. *(Optional)* **Start the Node.js API:**
+   ```bash
+   cd backend && npm install && node server.js
+   ```
 
-3. **Set up Apache/Nginx:**
-   - Point your web root to `/School-CRM/`.
-   - Ensure `mod_rewrite` is enabled for `.htaccess`.
+</details>
 
-4. **Set file permissions:**
-   - `chmod -R 755 backups logs uploads`
+<details>
+<summary><b>🌍 Subdomain Hosting Guide (e.g., <code>schoolcrm.eleganceict.com</code>)</b></summary>
 
-5. **(Optional) Configure Node.js backend:**
-   - `cd backend && npm install && node server.js`
+1. **DNS / cPanel Subdomain:** Create an `A` record (pointing to your hosting server IP) or add `schoolcrm.eleganceict.com` in cPanel/Plesk **Domains / Subdomains**, and enable free **Let's Encrypt SSL**.
+2. **Upload Clean Application Files:** Upload the repository contents (excluding `.git/`, local `*.log`, and `demo/` if not needed) into the subdomain's document root.
+3. **Database & Config:** Create a MySQL database + user, import `db.sql`, and set credentials inside `includes/config.php`.
+4. **Permissions:** Ensure `backups/`, `logs/`, and `uploads/` are writable (`755` or `775`) and keep `includes/config.php` out of public git commits.
 
-6. **Access the system locally:**
-   - Visit `http://localhost/School-CRM/` in your browser.
+</details>
 
----
+<details>
+<summary><b>🌐 Enabling the GitHub Pages Live Demo (Maintainer Step)</b></summary>
 
-### 🌍 Hosting on a Website (Production Deployment)
+1. On GitHub, go to **Settings → Pages → Source** and choose **GitHub Actions**.
+2. Run **Actions → Deploy Interactive Demo to GitHub Pages → Run workflow** (or push a change to `demo/` on `develop`).
+3. Your static interactive preview goes live at `https://addex12.github.io/School-CRM/`.
 
-You can host School CRM on any standard web hosting that supports PHP and MySQL/MariaDB (e.g., cPanel, Plesk, shared hosting, VPS, or cloud server).
+</details>
 
-**Steps:**
-1. **Upload Files:**
-   - Upload all files and folders from the `School-CRM` directory to your hosting server's web root (e.g., `public_html/` or `www/`).
-
-2. **Create Database:**
-   - Use your hosting control panel (e.g., cPanel's MySQL Databases or phpMyAdmin) to create a new database and user.
-   - Import `db.sql` into the new database using phpMyAdmin.
-
-3. **Configure Database Connection:**
-   - Edit `/includes/config.php` and set your hosting database credentials.
-
-4. **Set Permissions:**
-   - Ensure `backups`, `logs`, and `uploads` folders are writable (`755` or `775`).
-
-5. **Domain Setup:**
-   - Point your domain or subdomain to the folder where you uploaded School CRM.
-
-6. **Access the System:**
-   - Visit your domain (e.g., `https://yourdomain.com/`) to access School CRM.
-
-**Tech Stack:**  
-- PHP (7.4+), MySQL/MariaDB, JavaScript, JSON, AJAX  
-- Compatible with phpMyAdmin for database management
+> [!WARNING]
+> **Security Reminder:** Never commit `includes/config.php` with real production database passwords, raw `error.log` files, or database backup archives (`backups/`) to a public GitHub repository. Use `.gitignore` to keep runtime files strictly on your server.
 
 ---
 
-## 📸 Screenshots
+## 💼 Managed Hosting & Commercial Services
 
-> **Note:** If you see a 404 error for screenshots, make sure the `screenshots/` folder and the referenced images (e.g., `dashboard.png`, `user-management.png`, etc.) exist in your repository.  
-> To add screenshots, create a `screenshots/` directory at the root of your project and upload your images there.
+Looking to deploy **School CRM** for your school, college, or academy without managing servers yourself?
 
-Screenshots of the Adugna School CRM System in action:
+- ✅ **Dedicated School Subdomain Hosting** (`yourschool.eleganceict.com` or custom school domain + HTTPS)
+- ✅ **Onboarding & CSV Data Migration** (import students, teachers, parents, and classes)
+- ✅ **Custom Branding, Reports & Modules** (tailored survey reports, PDF templates, notifications)
+- ✅ **Ongoing Maintenance & Automated Backups**
 
-<p align="center">
-  <img src="Screenshots/admin-dashboard.png" alt="School CRM Dashboard" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/survey-statistics.png" alt="Survey Statistics" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/survey-builder.png" alt="Survey Builder" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/login.png" alt="Login Page" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-user-mgmt.png" alt="Manage Users" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-survey-responses.png" alt="Survey Responses" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-messaging.png" alt="Admin Messaging" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-feedback-mgmt.png" alt="Feedback Management" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-dashboard.png" alt="Admin Dashboard" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-bulk-email.png" alt="Bulk Email" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-announcements.png" alt="Announcements" width="800"/>
-</p>
-<p align="center">
-  <img src="Screenshots/admin-active-users lists.png" alt="Active Users" width="800"/>
-</p>
+📩 **Contact:** **Adugna Gizaw** — [gizawadugna@gmail.com](mailto:gizawadugna@gmail.com) • [LinkedIn](https://www.linkedin.com/in/eleganceict) • [Twitter](https://twitter.com/eleganceict1)
 
 ---
 
-## 👤 Developer
+## 🔎 Search & Use-Case Keywords
 
-- **Adugna Gizaw**
-  - [LinkedIn](https://www.linkedin.com/in/eleganceict)
-  - [Twitter](https://twitter.com/eleganceict1)
-  - [GitHub](https://github.com/addex12)
-  - Email: gizawadugna@gmail.com
+<details>
+<summary><b>Topics & Keywords Covered (Click to expand)</b></summary>
 
----
+`School CRM` · `School Management System PHP MySQL` · `Open Source Student Parent Teacher Portal` · `School Survey Builder PHP` · `Education Helpdesk Ticketing System` · `School Feedback Management` · `Chart.js Education Analytics` · `ERPNext Inspired School Dashboard` · `Bulk Email PHPMailer School` · `School Knowledge Base` · `Classes and Curriculum Management` · `Ethiopia School Software` · `eleganceict`
 
-## 📄 License
-
-This project is licensed under the [Apache License 2.0](LICENSE).
-
-```
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-   ... (full license text in LICENSE file) ...
-```
+</details>
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Contributions, bug reports, security tips, and UI improvements are always welcome! See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
 
----
+## 📄 License
 
-## 🌐 Links
+Licensed under the [Apache License 2.0](LICENSE) — Copyright © 2023–2026 **Adugna Gizaw**.
 
-- [Production Demo](https://crm.flipperschool.com)
-- [Documentation (Full Wiki)](https://github.com/addex12/School-CRM/wiki)
-- [Report Issues](https://github.com/addex12/School-CRM/issues)
-- [Releases](https://github.com/addex12/School-CRM/releases)
-- [Contributors](https://github.com/addex12/School-CRM/graphs/contributors)
+<div align="center">
 
----
+Made with ❤️ by [**Adugna Gizaw**](https://github.com/addex12) — if **School CRM** helps your institution, give it a ⭐ [**Star on GitHub**](https://github.com/addex12/School-CRM)!
 
-> © <?= date('Y') ?> Adugna Gizaw. School CRM System. All rights reserved.
+[⬆️ Back to Top](#top)
 
-
-
+</div>

@@ -1,0 +1,32 @@
+# Logs & runtime errors
+*.log
+error_log
+error.log
+logs/
+admin/error_log
+admin/last_log_clear.txt
+admin/next_log_clear.txt
+api/error_log
+api/debug.log
+api/*/error_log
+
+# Backups, uploads & generated exports
+backups/
+uploads/
+_site/
+
+# Secrets & local environment config
+.env
+.env.*
+!.env.example
+includes/config.php
+
+# Dependencies & caches
+vendor/
+node_modules/
+backend/node_modules/
+.DS_Store
+Thumbs.db
+
+# Local tools & binaries
+reaper761_linux_x86_64/

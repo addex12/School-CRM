@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: ["develop"]
+  pull_request:
+    branches: ["develop"]
+
+jobs:
+  validate:
+    name: Validate PHP, Demo & Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+
+      - name: Check PHP syntax across core files
+        run: |
+          find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
+
+      - name: Validate static demo and screenshots
+        run: |
+          test -s demo/index.html
+          test -f Screenshots/admin-dashboard.png
+          test -f Screenshots/admin-survey-response.png
+          test -f Screenshots/survey-builder.png
+          test -f Screenshots/survey-statistics.png

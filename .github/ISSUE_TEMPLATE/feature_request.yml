@@ -1,0 +1,26 @@
+name: ✨ Feature or School Hosting Inquiry
+description: Suggest a feature, ask a question, or inquire about custom school deployment
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **School CRM**, or looking for custom installation / managed school hosting? Let us know below!
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request Type
+      options:
+        - New Feature / Enhancement
+        - Question / Setup Help
+        - Custom School Deployment / Managed Hosting
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Describe the feature, workflow, or school requirement.
+    validations:
+      required: true

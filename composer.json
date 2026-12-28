@@ -2,7 +2,7 @@
     "name": "addex12/school-crm",
     "description": "School CRM PHP Application",
     "type": "project",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "authors": [
         {
             "name": "Adugna Gizaw",

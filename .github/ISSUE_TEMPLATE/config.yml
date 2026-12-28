@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Security Vulnerability Report
+    url: https://github.com/addex12/School-CRM/blob/develop/SECURITY.md
+    about: Report security vulnerabilities privately to gizawadugna@gmail.com.
+  - name: 🚀 Try Live Interactive Demo
+    url: https://addex12.github.io/School-CRM/
+    about: Test School CRM dashboards, surveys, and ticketing directly in your browser.

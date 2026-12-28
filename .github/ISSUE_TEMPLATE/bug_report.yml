@@ -1,0 +1,44 @@
+name: 🐛 Bug Report
+description: Report a bug or issue in School CRM
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **School CRM**! Please share the details below so we can reproduce and resolve the issue quickly.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Admin Panel (admin/)
+        - User Portal (user/)
+        - Surveys & Statistics
+        - Support Tickets & Knowledge Base
+        - Node.js API / Backend (backend/)
+        - Interactive Live Demo (demo/)
+        - Documentation / Setup
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Log in as ...
+        2. Navigate to ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: PHP / MySQL / Browser Version
+      placeholder: e.g., PHP 8.2 / MySQL 8.0 / Chrome 130
