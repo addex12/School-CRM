@@ -8,7 +8,7 @@ on:
 
 jobs:
   validate:
-    name: Validate PHP, Demo & Workflows
+    name: Validate PHP, JS, Demo & Workflows
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,9 +19,18 @@ jobs:
         with:
           php-version: "8.2"
 
-      - name: Check PHP syntax across core files
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check PHP syntax across repository
         run: |
-          find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
+          find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
+
+      - name: Check JavaScript syntax
+        run: |
+          find assets style backend -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
 
       - name: Validate static demo and screenshots
         run: |

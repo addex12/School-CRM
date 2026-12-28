@@ -11,7 +11,8 @@
 <p>
   <a href="https://addex12.github.io/School-CRM/"><img src="https://img.shields.io/badge/🚀_Try_Live_Demo-Launch_Interactive_Preview-2563eb?style=for-the-badge" alt="Try Live Interactive School CRM Demo" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/ci.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI Status" /></a>
-  <a href="https://github.com/addex12/School-CRM/stargazers"><img src="https://img.shields.io/github/stars/addex12/School-CRM?style=for-the-badge&color=f59e0b" alt="GitHub Stars" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/codeql.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/codeql.yml/badge.svg?branch=develop" alt="CodeQL Security" /></a>
+  <a href="https://github.com/addex12/School-CRM/actions/workflows/deploy-pages.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/deploy-pages.yml/badge.svg?branch=develop" alt="GitHub Pages Deploy" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-16a34a?style=for-the-badge" alt="Apache 2.0 License" /></a>
 </p>
 
@@ -19,13 +20,36 @@
   <img src="https://img.shields.io/badge/PHP-8.2+-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.2+" />
   <img src="https://img.shields.io/badge/MySQL-MariaDB-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL / MariaDB" />
   <img src="https://img.shields.io/badge/JavaScript-AJAX_%26_Chart.js-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5" />
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3" />
   <img src="https://img.shields.io/badge/Node.js-Express_API-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js Express" />
+  <img src="https://img.shields.io/badge/Composer-Autoload-885630?style=flat-square&logo=composer&logoColor=white" alt="Composer" />
+  <img src="https://img.shields.io/badge/Chart.js-Analytics-FF6384?style=flat-square&logo=chartdotjs&logoColor=white" alt="Chart.js" />
+</p>
+
+<p>
+  <a href="https://github.com/addex12/School-CRM/stargazers"><img src="https://img.shields.io/github/stars/addex12/School-CRM?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+  <a href="https://github.com/addex12/School-CRM/network/members"><img src="https://img.shields.io/github/forks/addex12/School-CRM?style=flat-square&color=3b82f6" alt="GitHub Forks" /></a>
+  <a href="https://github.com/addex12/School-CRM/watchers"><img src="https://img.shields.io/github/watchers/addex12/School-CRM?style=flat-square" alt="GitHub Watchers" /></a>
+  <a href="https://github.com/addex12/School-CRM/graphs/contributors"><img src="https://img.shields.io/github/contributors/addex12/School-CRM?style=flat-square&color=10b981" alt="Contributors" /></a>
   <a href="https://github.com/addex12/School-CRM/commits/develop"><img src="https://img.shields.io/github/last-commit/addex12/School-CRM/develop?style=flat-square" alt="Last Commit" /></a>
+  <a href="https://github.com/addex12/School-CRM/commits/develop"><img src="https://img.shields.io/github/commit-activity/m/addex12/School-CRM?style=flat-square" alt="Commit Activity" /></a>
   <a href="https://github.com/addex12/School-CRM/issues"><img src="https://img.shields.io/github/issues/addex12/School-CRM?style=flat-square" alt="Open Issues" /></a>
+  <a href="https://github.com/addex12/School-CRM/issues?q=is%3Aissue+is%3Aclosed"><img src="https://img.shields.io/github/issues-closed/addex12/School-CRM?style=flat-square&color=16a34a" alt="Closed Issues" /></a>
+  <a href="https://github.com/addex12/School-CRM/pulls"><img src="https://img.shields.io/github/issues-pr/addex12/School-CRM?style=flat-square" alt="Pull Requests" /></a>
   <a href="https://github.com/addex12/School-CRM/releases"><img src="https://img.shields.io/github/v/release/addex12/School-CRM?include_prereleases&style=flat-square" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/github/repo-size/addex12/School-CRM?style=flat-square" alt="Repository Size" />
+  <img src="https://img.shields.io/github/languages/top/addex12/School-CRM?style=flat-square" alt="Top Language" />
+</p>
+
+<p>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg" alt="Dependabot Updates" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg" alt="Automatic Dependency Submission" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds"><img src="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds/badge.svg" alt="Dev Environment Prebuilds" /></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-16a34a?style=flat-square" alt="PRs Welcome" /></a>
+  <img src="https://img.shields.io/badge/Maintained%3F-Yes-16a34a?style=flat-square" alt="Actively Maintained" />
+  <a href="https://twitter.com/eleganceict1"><img src="https://img.shields.io/badge/Follow-%40eleganceict1-1DA1F2?style=flat-square&logo=x&logoColor=white" alt="Follow on X" /></a>
+  <a href="https://www.linkedin.com/in/eleganceict"><img src="https://img.shields.io/badge/LinkedIn-Elegance_ICT-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>
 </p>
 
 <p>
