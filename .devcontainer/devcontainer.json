@@ -2,7 +2,7 @@
   "name": "School CRM (PHP 8.2 & Node.js)",
   "image": "mcr.microsoft.com/devcontainers/php:8.2-bookworm",
   "features": {
-    "ghcr.io/devcontainers/features/node:1": {
+    "ghcr.io/devcontainers/features/node:2": {
       "version": "20"
     }
   },
