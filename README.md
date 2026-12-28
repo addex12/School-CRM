@@ -11,7 +11,7 @@
 <p>
   <a href="https://addex12.github.io/School-CRM/"><img src="https://img.shields.io/badge/🚀_Try_Live_Demo-Launch_Interactive_Preview-2563eb?style=for-the-badge" alt="Try Live Interactive School CRM Demo" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/ci.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI Status" /></a>
-  <a href="https://github.com/addex12/School-CRM/actions/workflows/codeql.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/codeql.yml/badge.svg?branch=develop" alt="CodeQL Security" /></a>
+  <a href="https://github.com/addex12/School-CRM/security/code-scanning"><img src="https://img.shields.io/badge/CodeQL-Default_Setup_Active-2563eb?style=for-the-badge&logo=github&logoColor=white" alt="CodeQL Security Scanning" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/deploy-pages.yml"><img src="https://github.com/addex12/School-CRM/actions/workflows/deploy-pages.yml/badge.svg?branch=develop" alt="GitHub Pages Deploy" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-16a34a?style=for-the-badge" alt="Apache 2.0 License" /></a>
 </p>
