@@ -15,6 +15,9 @@
 [![Demo](https://img.shields.io/badge/demo-live-green)](https://crm.flipperschool.com)
 [![Twitter Follow](https://img.shields.io/twitter/follow/eleganceict1?style=social)](https://twitter.com/eleganceict1)
 [![Dependabot Updates](https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates)
+[![Automatic Dependency Submission](https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg)](https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission)
+
+
 ---
 
 ## Overview
