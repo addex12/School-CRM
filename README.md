@@ -25,6 +25,7 @@
   <img src="https://img.shields.io/badge/Node.js-Express_API-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js Express" />
   <img src="https://img.shields.io/badge/Composer-Autoload-885630?style=flat-square&logo=composer&logoColor=white" alt="Composer" />
   <img src="https://img.shields.io/badge/Chart.js-Analytics-FF6384?style=flat-square&logo=chartdotjs&logoColor=white" alt="Chart.js" />
+  [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/addex12/school-crm?utm_source=readme&utm_medium=badge)
 </p>
 
 <p>
