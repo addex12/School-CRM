@@ -132,7 +132,7 @@
 | :---: | :---: |
 | <img src="Screenshots/admin-user-mgmt.png" alt="Admin User Management" width="380" /> | <img src="Screenshots/admin-active-users%20lists.png" alt="Active Users List" width="380" /> |
 
-| Admin Messaging | Announcements |
+| Admin Messaging | Announcements |<a href="https://gitdiagram.com/addex12/school-crm?utm_source=readme&utm_medium=badge"><img src="https://gitdiagram.com/diagram-badge.svg" alt="Architecture diagram" /></a>
 | :---: | :---: |
 | <img src="Screenshots/admin-messaging.png" alt="Internal School Messaging" width="380" /> | <img src="Screenshots/admin-announcements.png" alt="School Announcements" width="380" /> |
 
