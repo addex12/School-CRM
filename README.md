@@ -41,7 +41,6 @@
   <img src="https://img.shields.io/github/repo-size/addex12/School-CRM?style=flat-square" alt="Repository Size" />
   <img src="https://img.shields.io/github/languages/top/addex12/School-CRM?style=flat-square" alt="Top Language" />
 </p>
-[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/addex12/school-crm?utm_source=readme&utm_medium=badge)
 <p>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg" alt="Dependabot Updates" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg" alt="Automatic Dependency Submission" /></a>
