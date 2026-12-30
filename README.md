@@ -45,6 +45,7 @@
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependabot/dependabot-updates/badge.svg" alt="Dependabot Updates" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission"><img src="https://github.com/addex12/School-CRM/actions/workflows/dependency-graph/auto-submission/badge.svg" alt="Automatic Dependency Submission" /></a>
   <a href="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds"><img src="https://github.com/addex12/School-CRM/actions/workflows/codespaces/create_codespaces_prebuilds/badge.svg" alt="Dev Environment Prebuilds" /></a>
+  <a href="https://gitdiagram.com/addex12/school-crm?utm_source=readme&utm_medium=badge"><img src="https://gitdiagram.com/diagram-badge.svg" alt="Architecture diagram" /></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-16a34a?style=flat-square" alt="PRs Welcome" /></a>
   <img src="https://img.shields.io/badge/Maintained%3F-Yes-16a34a?style=flat-square" alt="Actively Maintained" />
   <a href="https://twitter.com/eleganceict1"><img src="https://img.shields.io/badge/Follow-%40eleganceict1-1DA1F2?style=flat-square&logo=x&logoColor=white" alt="Follow on X" /></a>
@@ -148,6 +149,8 @@
 ---
 
 ## 🗺️ Architecture
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/addex12/school-crm?utm_source=readme&utm_medium=badge)
 
 ```mermaid
 flowchart TB
