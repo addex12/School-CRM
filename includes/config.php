@@ -54,7 +54,18 @@ try {
         ]
     );
 } catch (PDOException $e) {
-    die("Database connection failed: " . $e->getMessage());
+    error_log('Database connection failed: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, "School CRM database connection failed. Run install.php or php scripts/setup.php.\n");
+        exit(1);
+    }
+    $installed = getenv('APP_INSTALLED') === '1';
+    if (!headers_sent() && (!is_file($dotenvFile) || !$installed)) {
+        header('Location: ' . BASE_URL . '/install.php');
+        exit;
+    }
+    http_response_code(503);
+    exit('School CRM could not connect to its database. Please check the .env credentials or contact the administrator.');
 }
 
 /**

@@ -128,6 +128,13 @@ jobs:
           APP_DEBUG: "0"
         run: |
           set -euo pipefail
+          # Before setup, /login.php should redirect to the one-time installer.
+          php -S 127.0.0.1:8099 -t . > /tmp/php-ci-pre.log 2>&1 &
+          PRE_PID=$!
+          sleep 1
+          curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://127.0.0.1:8099/login.php > /tmp/preinstall.txt
+          kill "$PRE_PID" 2>/dev/null || true
+          grep -q '302 http://127.0.0.1:8099/install.php' /tmp/preinstall.txt
           php scripts/setup.php --no-interaction
           test -s .env
           test -s .install.lock
