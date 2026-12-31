@@ -65,6 +65,9 @@ function db(): PDO {
     return $pdo;
 }
 
+/**
+ * Decode a JSON string into an associative array, returning [] on empty input.
+ */
 function safe_json_decode($json) {
     return $json ? json_decode($json, true) : [];
 }

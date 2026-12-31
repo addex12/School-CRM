@@ -111,7 +111,7 @@ function schoolSetupEnsureDirectories(string $root): array
     foreach (['logs', 'uploads', 'backups'] as $directory) {
         $path = $root . '/' . $directory;
         if (!is_dir($path)) {
-            $created = mkdir($path, 0775, true);
+            $created = mkdir($path, 0755, true);
             if (!$created && !is_dir($path)) {
                 $errors[] = 'Could not create the ' . $directory . ' directory.';
                 continue;
@@ -155,6 +155,16 @@ function schoolSetupReadEnv(string $root): array
             error_log('School CRM setup: could not parse .env with Dotenv; using built-in parser.');
         }
     }
+    return schoolSetupParseEnvFallback($contents);
+}
+
+/**
+ * Parse a .env file without the Dotenv dependency.
+ *
+ * @return array<string, string>
+ */
+function schoolSetupParseEnvFallback(string $contents): array
+{
     $parsed = [];
     $lines = preg_split('/\r\n|\r|\n/', $contents);
     if ($lines === false) {

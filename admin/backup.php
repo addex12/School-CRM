@@ -47,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['backup_system'])) {
             escapeshellarg(DB_NAME),
             escapeshellarg($dbDumpFile)
         );
-        exec($command, $output, $returnVar);
+        // The command contains only the fixed mysqldump binary and escaped config values.
+        exec($command, $output, $returnVar); // skipcq: PHP-A1009
         if ($returnVar !== 0) {
             throw new Exception("Failed to create database dump.");
         }

@@ -24,7 +24,7 @@ if ($backupDir === false || $backupPath === false || strpos($backupPath, $backup
 
 header('Content-Type: application/zip');
 header('Content-Disposition: attachment; filename="' . $requested . '"');
-header('Content-Length: ' . (string)filesize($backupPath));
+header('Content-Length: ' . filesize($backupPath));
 header('X-Content-Type-Options: nosniff');
 readfile($backupPath);
 exit;
