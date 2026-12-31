@@ -411,6 +411,18 @@ function appUpdateFetchLatest(array $settings): array
 }
 
 /**
+ * Whether a cached update check is still valid for the installed commit.
+ *
+ * @param array<string, mixed> $cache Cached check data.
+ */
+function appUpdateCacheFresh(array $cache, int $now, int $ttl, string $localSha): bool
+{
+    $checkedAt = isset($cache['checked_at']) ? (int)$cache['checked_at'] : 0;
+    $cacheLocalSha = isset($cache['local_commit']) ? strtolower((string)$cache['local_commit']) : '';
+    return $checkedAt > 0 && ($now - $checkedAt) < $ttl && $cacheLocalSha === $localSha;
+}
+
+/**
  * Check whether a newer GitHub commit is available, using a local cache.
  *
  * @return array<string, mixed>
@@ -426,9 +438,7 @@ function appUpdateCheck(string $root, bool $force = false): array
     $remote = is_array($cache['remote'] ?? null) ? $cache['remote'] : null;
     $error = '';
     $checkedAt = isset($cache['checked_at']) ? (int)$cache['checked_at'] : 0;
-    $cacheLocalSha = isset($cache['local_commit']) ? strtolower((string)$cache['local_commit']) : '';
-    $fresh = $checkedAt > 0 && ($now - $checkedAt) < $settings['cache_ttl'] && $cacheLocalSha === $localSha;
-    if ($force || !$fresh) {
+    if ($force || !appUpdateCacheFresh($cache, $now, $settings['cache_ttl'], $localSha)) {
         try {
             $remote = appUpdateFetchLatest($settings);
             $error = '';
