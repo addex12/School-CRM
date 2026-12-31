@@ -2,6 +2,7 @@
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/school_helpers.php';
 $pageTitle = "Edit Class";
 $id = (int)($_GET['id'] ?? 0);

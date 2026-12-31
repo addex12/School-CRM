@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/school_helpers.php';
 $pageTitle = "My Results";
 $roleId = schoolRoleId();
@@ -37,7 +38,7 @@ if ($profiles) {
     <?php foreach ($profiles as $p): $sid = (int)$p['id']; $rs = $resultsByStudent[$sid] ?? []; $sum = 0; $count = 0; ?>
         <?php foreach ($rs as $r) { $max = (float)$r['max_marks'] ?: 1; $sum += ((float)$r['marks_obtained'] / $max) * 100; $count++; } ?>
         <div class="school-grid" style="margin-bottom:.8rem">
-            <div class="school-stat"><div class="label">Student</div><div class="value" style="font-size:1.1rem"><?= schoolEsc($p['username']) ?></div><div class="hint"><?= schoolEsc(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? ''))) ?></div></div>
+            <div class="school-stat"><div class="label">Student</div><div class="value" style="font-size:1.1rem"><?= htmlspecialchars((string)($p['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div><div class="hint"><?= htmlspecialchars(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></div></div>
             <div class="school-stat"><div class="label">Results published</div><div class="value"><?= count($rs) ?></div></div>
             <div class="school-stat"><div class="label">Average</div><div class="value"><?= $count ? round($sum / $count, 1) . '%' : '—' ?></div><div class="hint"><?= $count ? schoolEsc(schoolGrade($sum / $count)) . ' grade' : 'No results yet' ?></div></div>
         </div>

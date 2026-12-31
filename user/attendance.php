@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/school_helpers.php';
 $pageTitle = "My Attendance";
 $roleId = schoolRoleId();
@@ -32,7 +33,7 @@ $labels = schoolAttendanceStatuses();
 <?php else: ?>
     <div class="school-grid" style="margin-bottom:1rem">
     <?php foreach ($profiles as $p): $sid = (int)$p['id']; $s = $summary[$sid] ?? []; $tot = array_sum($s); $present = ($s['present'] ?? 0) + ($s['late'] ?? 0) + ($s['excused'] ?? 0); $rate = $tot ? round($present / $tot * 100, 1) : 0; ?>
-        <div class="school-stat"><div class="label"><?= schoolEsc($p['username']) ?> · <?= schoolEsc(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? ''))) ?></div>
+        <div class="school-stat"><div class="label"><?= htmlspecialchars((string)($p['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></div>
             <div class="value"><?= $rate ?>%</div>
             <div class="hint"><?= $tot ?> record(s): <?= (int)($s['present'] ?? 0) ?> present, <?= (int)($s['absent'] ?? 0) ?> absent, <?= (int)($s['late'] ?? 0) ?> late, <?= (int)($s['excused'] ?? 0) ?> excused</div>
         </div>

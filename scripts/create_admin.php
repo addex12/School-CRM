@@ -13,12 +13,13 @@ if (PHP_SAPI !== 'cli') {
     exit("This script must be run from the command line.\n");
 }
 
-if ($argc < 4) {
+$cliArgs = $_SERVER['argv'] ?? [];
+if (count($cliArgs) < 4) {
     fwrite(STDERR, "Usage: php scripts/create_admin.php <username> <email> <password>\n");
     exit(1);
 }
 
-[$script, $username, $email, $password] = $argv;
+[, $username, $email, $password] = $cliArgs;
 $username = trim($username);
 $email = trim($email);
 
@@ -37,6 +38,7 @@ if (strlen($password) < 8) {
 
 require_once __DIR__ . '/../includes/config.php';
 
+$pdo = db();
 try {
     $roleStmt = $pdo->prepare("SELECT id FROM roles WHERE role_name = ?");
     $roleStmt->execute(['admin']);

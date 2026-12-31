@@ -114,9 +114,9 @@ if (!function_exists('schoolStudents')) {
         if ($classId) { $sql .= " AND s.class_id = ?"; $params[] = (int)$classId; }
         if ($sectionId) { $sql .= " AND s.section_id = ?"; $params[] = (int)$sectionId; }
         if ($search !== '') {
-            $sql .= " AND (u.username LIKE ? OR u.email LIKE ?)";
-            $params[] = "%$search%";
-            $params[] = "%$search%";
+            $sql .= " AND (u.username LIKE CONCAT('%', ?, '%') OR u.email LIKE CONCAT('%', ?, '%'))";
+            $params[] = $search;
+            $params[] = $search;
         }
         $sql .= " ORDER BY u.username";
         $stmt = $pdo->prepare($sql);

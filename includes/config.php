@@ -37,6 +37,14 @@ try {
     die("Database connection failed: " . $e->getMessage());
 }
 
+/**
+ * Return the shared PDO connection created while loading configuration.
+ */
+function db(): PDO {
+    global $pdo;
+    return $pdo;
+}
+
 function safe_json_decode($json) {
     return $json ? json_decode($json, true) : [];
 }

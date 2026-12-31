@@ -2,6 +2,7 @@
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/school_helpers.php';
 $pageTitle = "Attendance";
 
@@ -119,8 +120,8 @@ $statusLabels = schoolAttendanceStatuses();
                 <tbody>
                 <?php foreach ($students as $s): $sid = (int)$s['student_id']; $cur = $existing[$sid]['status'] ?? 'present'; ?>
                     <tr>
-                        <td><strong><?= schoolEsc($s['username']) ?></strong><div class="school-muted"><?= schoolEsc($s['email']) ?></div></td>
-                        <td><?= schoolEsc(trim(($s['class_name'] ?? '') . ' ' . ($s['section_name'] ?? ''))) ?></td>
+                        <td><strong><?= htmlspecialchars((string)($s['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong><div class="school-muted"><?= htmlspecialchars((string)($s['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div></td>
+                        <td><?= htmlspecialchars(trim(($s['class_name'] ?? '') . ' ' . ($s['section_name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></td>
                         <td><select name="status[<?= $sid ?>]" class="att-status">
                             <?php foreach ($statusLabels as $key => $label): ?>
                                 <option value="<?= schoolEsc($key) ?>"<?= $cur === $key ? ' selected' : '' ?>><?= schoolEsc($label) ?></option>

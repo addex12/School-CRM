@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/config.php';
 
+$pdo = db();
 // Validate and retrieve ticket ID
 $ticket_id = $_GET['id'] ?? null;
 if (!$ticket_id || !is_numeric($ticket_id)) {
@@ -179,9 +180,9 @@ GitHub: https://github.com/addex12
     </div>
     <div class="adugna-reply-list">
     <?php if (count($replies) > 0): ?>
-        <?php foreach ($replies as $reply): ?>
+        <?php foreach ($replies as $reply): $isOwnReply = ((int)($reply['user_id'] ?? 0) === (int)($_SESSION['user_id'] ?? 0)); ?>
             <div class="adugna-reply-item">
-                <div><strong><?= $reply['user_id'] == $_SESSION['user_id'] ? 'You' : 'Admin' ?>:</strong> <?= nl2br(htmlspecialchars($reply['message'])) ?></div>
+                <div><strong><?= $isOwnReply ? 'You' : 'Admin' ?>:</strong> <?= nl2br(htmlspecialchars((string)($reply['message'] ?? ''), ENT_QUOTES, 'UTF-8')) ?></div>
                 <div class="adugna-reply-meta"><i class="fas fa-clock"></i> <?= htmlspecialchars($reply['created_at']) ?></div>
             </div>
         <?php endforeach; ?>

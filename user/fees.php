@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/school_helpers.php';
 $pageTitle = "My Fees";
 $roleId = schoolRoleId();
@@ -35,14 +36,14 @@ $methods = schoolPaymentMethods();
 <?php else: ?>
     <?php foreach ($profiles as $p): $sid = (int)$p['id']; $s = $summary[$sid]; $classFees = $feeStructures[(int)$p['class_id']] ?? []; $studentPayments = $payments[$sid] ?? []; ?>
         <div class="school-grid" style="margin-bottom:.8rem">
-            <div class="school-stat"><div class="label">Student</div><div class="value" style="font-size:1.1rem"><?= schoolEsc($p['username']) ?></div><div class="hint"><?= schoolEsc(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? ''))) ?></div></div>
+            <div class="school-stat"><div class="label">Student</div><div class="value" style="font-size:1.1rem"><?= htmlspecialchars((string)($p['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div><div class="hint"><?= htmlspecialchars(trim(($p['class_name'] ?? '') . ' ' . ($p['section_name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></div></div>
             <div class="school-stat"><div class="label">Total fees</div><div class="value"><?= schoolMoney($s['total']) ?></div></div>
             <div class="school-stat"><div class="label">Paid</div><div class="value" style="color:#16a34a"><?= schoolMoney($s['paid']) ?></div></div>
             <div class="school-stat"><div class="label">Balance</div><div class="value" style="color:<?= $s['balance'] > 0 ? '#dc2626' : '#16a34a' ?>"><?= schoolMoney($s['balance']) ?></div><div class="hint"><?= schoolEsc($year) ?></div></div>
         </div>
         <?php $pct = $s['total'] > 0 ? min(100, round($s['paid'] / $s['total'] * 100)) : 100; ?>
         <section class="school-card">
-            <h2>Fee Structure — <?= schoolEsc($p['username']) ?></h2>
+            <h2>Fee Structure — <?= htmlspecialchars((string)($p['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h2>
             <?php if (!$classFees): ?><div class="school-empty">No fees have been set for this class yet.</div><?php endif; ?>
             <?php if ($classFees): ?>
             <div class="school-table-wrap">
@@ -60,7 +61,7 @@ $methods = schoolPaymentMethods();
             <div class="school-muted" style="margin-top:.3rem"><?= $pct ?>% of fees paid.</div>
         </section>
         <section class="school-card">
-            <h2>Payment History — <?= schoolEsc($p['username']) ?></h2>
+            <h2>Payment History — <?= htmlspecialchars((string)($p['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h2>
             <div class="school-table-wrap">
                 <table class="school-table">
                     <thead><tr><th>Receipt</th><th>Date</th><th>Fee</th><th>Amount</th><th>Method</th></tr></thead>

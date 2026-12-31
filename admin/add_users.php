@@ -15,6 +15,7 @@ ob_start(); // Start output buffering
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/functions.php';
 require_once '../includes/db.php';
 
@@ -154,7 +155,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $subject = "Your New Account";
                 $message = "Dear School CRM Family! As per your request, following are your temporary credentials.\nUsername: $username\nTemporary Password: $temp_password";
                 $headers = "From: adugna.gizaw@flipperschools.com";
-                @mail($to, $subject, $message, $headers);
+                if (!mail($to, $subject, $message, $headers)) {
+                    error_log('Account email could not be sent to ' . $to);
+                }
 
                 // Update progress
                 $percent = $totalRows > 0 ? intval(($currentRow / $totalRows) * 100) : 100;
@@ -180,7 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Remove progress file after a short delay (let JS poll one last time)
             register_shutdown_function(function () use ($progressFile) {
                 sleep(3);
-                @unlink($progressFile);
+                if (is_file($progressFile)) {
+                    unlink($progressFile);
+                }
             });
 
             header("Location: add_users.php");
@@ -243,7 +248,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $subject = "Your New Account";
             $message = "Welcome to School CRM! Your Account has been created successfully! \n Following are your new credentioals\nUsername: $username\nTemporary Password: $temp_password";
             $headers = "From: adugna.gizaw@flipperschools.com";
-            @mail($to, $subject, $message, $headers);
+            if (!mail($to, $subject, $message, $headers)) {
+                error_log('Account email could not be sent to ' . $to);
+            }
 
             // Display success message
             $_SESSION['success'] = "Account for '$username' created successfully!";

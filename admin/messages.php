@@ -8,6 +8,7 @@ GitHub: https://github.com/addex12
 */
 require_once '../includes/auth.php';
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/db.php';
 requireAdmin();
 

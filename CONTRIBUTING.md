@@ -66,6 +66,10 @@ Never commit real credentials or a pre-hashed production admin password.
 
 The Pages workflow (`deploy-pages.yml`) publishes `demo/*` and `Screenshots` on every push to `develop`.
 
+### Static analysis
+
+DeepSource runs PHP and JavaScript analysis on `develop` and fails on new Bug risk, Anti-pattern and Security findings. The static browser simulator under `demo/` is excluded in `.deepsource.toml` because it is a self-contained preview; keep production PHP and `assets/js` clean instead. For genuine false positives, use a `// skipcq: <RULE-CODE>` comment with a short reason rather than disabling the analyzer.
+
 ### Reporting bugs and features
 
 Please open an issue with steps to reproduce, the expected result, and the role/account type affected (Admin, Teacher, Student or Parent). For security issues, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/school_helpers.php';
 
 if (schoolRoleId() !== 2) {
@@ -177,7 +178,7 @@ if ($selectedExam) {
         <input type="hidden" name="class_id" value="<?= (int)$selectedClass ?>"><input type="hidden" name="section_id" value="<?= (int)$selectedSection ?>"><input type="hidden" name="attendance_date" value="<?= schoolEsc($date) ?>">
         <div class="school-table-wrap"><table class="school-table"><thead><tr><th>Student</th><th>Status</th><th>Remarks</th></tr></thead><tbody>
         <?php foreach ($students as $s): $sid = (int)$s['student_id']; $cur = $existing[$sid]['status'] ?? 'present'; ?>
-            <tr><td><strong><?= schoolEsc($s['username']) ?></strong></td><td><select name="status[<?= $sid ?>]"><?php foreach ($statusLabels as $key => $label): ?><option value="<?= schoolEsc($key) ?>"<?= $cur === $key ? ' selected' : '' ?>><?= schoolEsc($label) ?></option><?php endforeach; ?></select></td><td><input name="remarks[<?= $sid ?>]" value="<?= schoolEsc($existing[$sid]['remarks'] ?? '') ?>"></td></tr>
+            <tr><td><strong><?= htmlspecialchars((string)($s['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td><td><select name="status[<?= $sid ?>]"><?php foreach ($statusLabels as $key => $label): ?><option value="<?= schoolEsc($key) ?>"<?= $cur === $key ? ' selected' : '' ?>><?= schoolEsc($label) ?></option><?php endforeach; ?></select></td><td><input name="remarks[<?= $sid ?>]" value="<?= schoolEsc($existing[$sid]['remarks'] ?? '') ?>"></td></tr>
         <?php endforeach; ?>
         </tbody></table></div>
         <div class="school-actions" style="margin-top:.7rem"><button class="school-btn success" type="submit">Save Attendance</button></div>
@@ -190,19 +191,20 @@ if ($selectedExam) {
     <?php if ($exams): ?>
     <form class="school-form" method="get">
         <input type="hidden" name="class_id" value="<?= (int)$selectedClass ?>"><input type="hidden" name="section_id" value="<?= (int)$selectedSection ?>"><input type="hidden" name="date" value="<?= schoolEsc($date) ?>">
-        <div class="field"><label>Exam</label><select name="exam_id" onchange="this.form.submit()"><?php foreach ($exams as $e): ?><option value="<?= (int)$e['id'] ?>"<?= $selectedExam && (int)$selectedExam['id'] === (int)$e['id'] ? ' selected' : '' ?>><?= schoolEsc($e['exam_name'] . ' — ' . ($e['class_name'] ?? '') . ' · ' . ($e['subject_name'] ?? '')) ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label>Exam</label><select name="exam_id" onchange="this.form.submit()"><?php foreach ($exams as $e): ?><option value="<?= (int)$e['id'] ?>"<?= (int)($selectedExam['id'] ?? 0) === (int)$e['id'] ? ' selected' : '' ?>><?= htmlspecialchars($e['exam_name'] . ' — ' . ($e['class_name'] ?? '') . ' · ' . ($e['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
         <div class="field"><button class="school-btn" type="submit">Open Marks</button></div>
     </form>
     <?php endif; ?>
     <?php if ($selectedExam): ?>
-    <div class="school-muted" style="margin:.8rem 0"><?= schoolEsc($selectedExam['class_name'] ?? '') ?><?= $selectedExam['section_name'] ? ' — ' . schoolEsc($selectedExam['section_name']) : '' ?> · <?= schoolEsc($selectedExam['subject_name'] ?? '') ?> · Max <?= schoolEsc($selectedExam['max_marks']) ?></div>
+    <?php $examSectionName = trim((string)($selectedExam['section_name'] ?? '')); ?>
+    <div class="school-muted" style="margin:.8rem 0"><?= htmlspecialchars((string)($selectedExam['class_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?><?= $examSectionName !== '' ? ' — ' . htmlspecialchars($examSectionName, ENT_QUOTES, 'UTF-8') : '' ?> · <?= htmlspecialchars((string)($selectedExam['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · Max <?= htmlspecialchars((string)($selectedExam['max_marks'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
     <?php if (!$examStudents): ?><div class="school-empty">No students in this class/section.</div><?php endif; ?>
     <?php if ($examStudents): ?>
     <form method="post">
-        <input type="hidden" name="action" value="save_marks"><input type="hidden" name="exam_id" value="<?= (int)$selectedExam['id'] ?>">
+        <input type="hidden" name="action" value="save_marks"><input type="hidden" name="exam_id" value="<?= (int)($selectedExam['id'] ?? 0) ?>">
         <div class="school-table-wrap"><table class="school-table"><thead><tr><th>Student</th><th>Marks</th><th>Grade</th><th>Remarks</th></tr></thead><tbody>
         <?php foreach ($examStudents as $s): $sid = (int)$s['student_id']; $r = $examResults[$sid] ?? null; ?>
-            <tr><td><strong><?= schoolEsc($s['username']) ?></strong></td><td><input type="number" step="0.01" min="0" max="<?= schoolEsc($selectedExam['max_marks']) ?>" name="marks[<?= $sid ?>]" value="<?= $r ? schoolEsc($r['marks_obtained']) : '' ?>"></td><td><?= $r ? '<span class="school-badge ' . ($r['grade'] === 'F' ? 'red' : 'green') . '">' . schoolEsc($r['grade']) . '</span>' : '-' ?></td><td><input name="remarks[<?= $sid ?>]" value="<?= schoolEsc($r['remarks'] ?? '') ?>"></td></tr>
+            <tr><td><strong><?= htmlspecialchars((string)($s['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td><td><input type="number" step="0.01" min="0" max="<?= htmlspecialchars((string)($selectedExam['max_marks'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" name="marks[<?= $sid ?>]" value="<?= $r ? htmlspecialchars((string)$r['marks_obtained'], ENT_QUOTES, 'UTF-8') : '' ?>"></td><td><?= $r ? '<span class="school-badge ' . ($r['grade'] === 'F' ? 'red' : 'green') . '">' . schoolEsc($r['grade']) . '</span>' : '-' ?></td><td><input name="remarks[<?= $sid ?>]" value="<?= schoolEsc($r['remarks'] ?? '') ?>"></td></tr>
         <?php endforeach; ?>
         </tbody></table></div>
         <div class="school-actions" style="margin-top:.7rem"><button class="school-btn success" type="submit">Save &amp; Publish Marks</button></div>

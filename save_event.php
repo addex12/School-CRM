@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/includes/auth.php';
 header('Content-Type: application/json');
 if (!isLoggedIn()) {

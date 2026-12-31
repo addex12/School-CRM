@@ -13,6 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 $pageTitle = "View Reports";
 
 // Fetch audit log summary

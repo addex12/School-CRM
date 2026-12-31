@@ -13,6 +13,7 @@ require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
 
+$pdo = db();
 $pageTitle = "Classes";
 
 // Fetch all classes with curriculum, class level, and sections

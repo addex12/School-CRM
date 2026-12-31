@@ -2,6 +2,7 @@
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/school_helpers.php';
 $pageTitle = "Add Support Ticket";
 $users = $pdo->query("SELECT u.id, u.username, u.email, r.role_name FROM users u LEFT JOIN roles r ON r.id = u.role_id ORDER BY u.username")->fetchAll(PDO::FETCH_ASSOC);

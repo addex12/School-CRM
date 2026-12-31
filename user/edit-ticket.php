@@ -9,6 +9,7 @@ GitHub: https://github.com/addex12
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/config.php';
 
+$pdo = db();
 // Validate and retrieve ticket ID
 $ticket_id = $_GET['id'] ?? null;
 if (!$ticket_id || !is_numeric($ticket_id)) {

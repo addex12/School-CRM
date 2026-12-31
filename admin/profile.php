@@ -16,6 +16,7 @@ ini_set('error_log', __DIR__ . '/../logs/error.log');
 // Include required files
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/db.php';
 requireLogin();
 

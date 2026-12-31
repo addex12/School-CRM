@@ -16,7 +16,9 @@ exclude_patterns = [
   "backups/**",
   "logs/**",
   "uploads/**",
-  "_site/**"
+  "_site/**",
+  # Static single-file browser simulator; production PHP/JS remains analyzed.
+  "demo/**"
 ]
 
 [[analyzers]]

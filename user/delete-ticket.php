@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/auth.php';
 requireLogin();
 require_once __DIR__ . '/../includes/config.php';
 
+$pdo = db();
 $ticket_id = $_GET['id'] ?? null;
 if (!$ticket_id || !is_numeric($ticket_id)) {
     header('Location: contact.php?error=Ticket ID is required.');

@@ -19,8 +19,10 @@ error_reporting(E_ALL);
 // Start the session
 session_start();
 
-// Include the database connection file and public header
+// Include configuration and the public header
+require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/db.php';
+$pdo = db();
 require_once __DIR__ . '/includes/public_header.php';
 
 // Display the success message if it exists

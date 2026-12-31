@@ -8,11 +8,12 @@
  */
 require_once '../includes/auth.php';
 requireLogin();
+require_once '../includes/config.php';
+$pdo = db();
 
 // Fetch user info for avatar
 $user = null;
 if (isset($_SESSION['user_id'])) {
-    require_once '../includes/config.php';
     $stmt = $pdo->prepare("SELECT avatar FROM users WHERE id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -400,7 +401,6 @@ $headerRoleId = (int)($_SESSION['role_id'] ?? 0);
         </div>
         <?php
         // Show latest announcement bar if available (public or assigned to user role, or both)
-        require_once '../includes/config.php';
         $userRoleId = $_SESSION['role_id'] ?? null;
         $announcements = $pdo->query("
             SELECT id, title, content, is_public, target_roles 
