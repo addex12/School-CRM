@@ -69,9 +69,11 @@ From your local clone of this repository:
 bash scripts/package_release.sh
 ```
 
-It creates `dist/school-crm-<timestamp>.zip`. The bundle includes the app,
-`vendor/`, database files, `.env.example`, `DEPLOYMENT.md`, and the installer;
-it leaves out `.git`, `demo/`, `Screenshots/`, and dev-only files.
+It creates `dist/school-crm-<timestamp>.zip` (about 50 MB, mostly `vendor/`).
+The bundle includes the app, `vendor/`, database files, `.env.example`,
+`DEPLOYMENT.md`, and the installer; it leaves out `.git`, `demo/`,
+`Screenshots/`, and dev-only files. If your cPanel upload limit is lower than
+50 MB, use the SSH/git-clone option below or ask your host to raise the limit.
 
 In cPanel **File Manager**:
 
@@ -262,6 +264,7 @@ and route unknown paths to `index.php` as needed. Use `try_files $uri $uri/ /ind
 | 403/500 right after upload | The server may not allow `Options -Indexes` or `mod_rewrite`; comment out `Options -Indexes` in `.htaccess` temporarily, or ask the host to enable `AllowOverride All`. |
 | Upload limit too small for the ZIP | Upload via SSH/git clone, or use the GitHub ZIP in a folder. The main size is `vendor/`. |
 | Login redirects to `localhost` | Set `BASE_URL` in `.env` and delete the cached browser session; check `.env` is readable by PHP. |
+| Backup or restore fails | Backup/restore uses the `mysqldump` and `mysql` command-line tools. Most cPanel hosts include them; if your host disables `exec()` or those binaries, enable them with your host or use cPanel/phpMyAdmin backups instead. |
 
 ---
 

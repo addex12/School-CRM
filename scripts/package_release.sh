@@ -27,11 +27,13 @@ trap 'rm -rf "$TMP"' EXIT
 git archive --format=tar "$REF" | tar -x -C "$TMP"
 
 # Remove development-only content; keep vendor, database, docs and installer.
-rm -rf "$TMP/.github" "$TMP/.devcontainer" "$TMP/demo" "$TMP/Screenshots" \
-       "$TMP/backend" "$TMP/tests" "$TMP/dist"
+rm -rf "$TMP/.github" "$TMP/.devcontainer" "$TMP/.vscode" "$TMP/demo" \
+       "$TMP/Screenshots" "$TMP/backend" "$TMP/tests" "$TMP/dist" \
+       "$TMP/releases" "$TMP/School-CRM.wiki" "$TMP/logs"
 rm -f "$TMP/.deepsource.toml" "$TMP/.gitignore" "$TMP/CONTRIBUTING.md" \
       "$TMP/CODE_OF_CONDUCT.md" "$TMP/CONTRIBUTORS.md" \
-      "$TMP/.env" "$TMP/.install.lock"
+      "$TMP/.env" "$TMP/.install.lock" "$TMP/error.log" \
+      "$TMP/pom.xml" "$TMP/php.ini"
 
 ( cd "$TMP" && zip -r -q "$OUT" . )
 
