@@ -421,10 +421,13 @@ function appUpdateCheck(string $root, bool $force = false): array
     $cachePath = $root . '/logs/update-cache.json';
     $cache = appUpdateReadJson($cachePath);
     $now = time();
+    $local = appUpdateLocalBuild($root);
+    $localSha = $local !== null ? strtolower((string)$local['commit']) : '';
     $remote = is_array($cache['remote'] ?? null) ? $cache['remote'] : null;
     $error = '';
     $checkedAt = isset($cache['checked_at']) ? (int)$cache['checked_at'] : 0;
-    $fresh = $checkedAt > 0 && ($now - $checkedAt) < $settings['cache_ttl'];
+    $cacheLocalSha = isset($cache['local_commit']) ? strtolower((string)$cache['local_commit']) : '';
+    $fresh = $checkedAt > 0 && ($now - $checkedAt) < $settings['cache_ttl'] && $cacheLocalSha === $localSha;
     if ($force || !$fresh) {
         try {
             $remote = appUpdateFetchLatest($settings);
@@ -434,7 +437,7 @@ function appUpdateCheck(string $root, bool $force = false): array
         }
         $checkedAt = $now;
         try {
-            appUpdateWriteJson($cachePath, ['checked_at' => $checkedAt, 'remote' => $remote, 'error' => $error]);
+            appUpdateWriteJson($cachePath, ['checked_at' => $checkedAt, 'local_commit' => $localSha, 'remote' => $remote, 'error' => $error]);
         } catch (Throwable $e) {
             // Cache failures must not break the update check.
         }
@@ -442,9 +445,7 @@ function appUpdateCheck(string $root, bool $force = false): array
         $error = $cache['error'];
     }
 
-    $local = appUpdateLocalBuild($root);
     $latestSha = is_array($remote) ? strtolower((string)($remote['sha'] ?? '')) : '';
-    $localSha = $local !== null ? strtolower((string)$local['commit']) : '';
     $available = $latestSha !== '' && ($localSha === '' || $localSha !== $latestSha);
     return [
         'repo' => $settings['repo'],
