@@ -55,6 +55,28 @@ function levelNames() { return [...new Set(state.curriculums.flatMap(c => c.leve
 function teacherOptions() { return state.teachers.map(t => ({ value: t.id, label: t.name })); }
 function studentOptions() { return state.students.map(s => ({ value: s.id, label: s.name })); }
 
+function defaultUpdateState() {
+  return {
+    installedVersion: '1.0.0',
+    latestVersion: '1.1.0',
+    releaseTag: 'school-crm-v1.1.0',
+    releaseName: 'Report Cards & Update Center',
+    publishedAt: addDaysISO(-2),
+    checkedAt: null,
+    history: [
+      { id: 1, version: '1.0.0', fromVersion: '—', installedAt: addDaysISO(-45) + 'T09:00:00', user: 'System', note: 'Initial demo release installed' }
+    ]
+  };
+}
+function ensureStateShape() {
+  if (!state.update || typeof state.update !== 'object') state.update = defaultUpdateState();
+  const defaults = defaultUpdateState();
+  Object.keys(defaults).forEach(key => {
+    if (state.update[key] === undefined || (state.update[key] === null && key !== 'checkedAt')) state.update[key] = defaults[key];
+  });
+  if (!Array.isArray(state.update.history)) state.update.history = defaults.history;
+}
+
 function seedState() {
   const users = [
     { id: 1, name: 'Adugna Gizaw', email: 'admin@school.edu', role: 'Admin', status: 'Active', dept: 'Administration' },
@@ -226,7 +248,8 @@ function seedState() {
     tab: 'dashboard',
     settings: { siteName: 'Flipper International School', academicYear: '2026/2027', term: 'Term 1', currency: 'ETB', email: 'admin@flipperschool.edu', enableSurveys: true, enableNotifications: true, enableChat: true },
     users, curriculums, classes, subjects, teachers, parents, students, attendance, exams, results,
-    feeStructures, payments, events, surveys, tickets, announcements, messages, feedback, kb, templates, audit, bulkEmails: []
+    feeStructures, payments, events, surveys, tickets, announcements, messages, feedback, kb, templates, audit, bulkEmails: [],
+    update: defaultUpdateState()
   };
 }
 
@@ -242,6 +265,7 @@ function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
 }
 let state = loadState() || seedState();
+ensureStateShape();
 const editState = {};
 const ui = {
   attendance: { className: '', section: '', date: todayISO() },
@@ -250,7 +274,9 @@ const ui = {
   surveys: { takeId: null },
   tickets: { ticketId: null },
   calendar: { year: new Date().getFullYear(), month: new Date().getMonth() },
-  search: {}
+  search: {},
+  reportCards: { studentId: null, year: '', term: '', termSet: false },
+  updates: { checking: false, modal: null, prompt: false, applying: false, progress: 0, step: 0, timer: null, checkTimer: null, autoTimer: null }
 };
 
 function currentUser() {
@@ -1473,14 +1499,23 @@ function importBackup() {
     const obj = JSON.parse(el.value);
     if (!obj || typeof obj !== 'object' || !Array.isArray(obj.students) || !Array.isArray(obj.users)) throw new Error('Invalid backup');
     obj.__v = 2; obj.role = obj.role || 'Admin'; obj.tab = obj.tab || 'dashboard';
-    state = obj; save(); render(); toast('Demo data imported.');
+    state = obj;
+    ensureStateShape();
+    cancelUpdateSimulation();
+    ui.reportCards = { studentId: null, year: '', term: '', termSet: false };
+    save(); render(); toast('Demo data imported.');
   } catch (e) { toast('That is not a valid demo backup.'); }
 }
 function resetDemo() {
   if (!confirm('Reset all demo data to the original sample dataset?')) return;
   localStorage.removeItem(STORAGE_KEY);
-  state = seedState(); Object.keys(editState).forEach(k => delete editState[k]);
+  resetUpdatePromptSeen();
+  cancelUpdateSimulation();
+  state = seedState();
+  ensureStateShape();
+  Object.keys(editState).forEach(k => delete editState[k]);
   ui.attendance = { className: '', section: '', date: todayISO() }; ui.exams.examId = null; ui.tickets.ticketId = null; ui.surveys.takeId = null; ui.fees.editFeeId = null;
+  ui.reportCards = { studentId: null, year: '', term: '', termSet: false };
   save(); render(); toast('Demo reset.');
 }
 function renderBackupPage() {
@@ -1569,6 +1604,719 @@ function renderDeployPage() {
     <div class="card"><h2>Deploy steps</h2><ol class="checklist"><li>Clone <code>addex12/School-CRM</code> and install PHP dependencies with <code>composer install</code>.</li><li>Create a MySQL/MariaDB database and import <code>db.sql</code>.</li><li>Run the migration <code>database/migrations/20270101_academic_crm_modules.sql</code> on existing installations.</li><li>Set <code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USER</code> and <code>DB_PASS</code> environment variables.</li><li>Point your web server document root at the repository and sign in.</li></ol></div>`;
 }
 
+/* ---------- report cards ---------- */
+function round1(value) { return Math.round(Number(value) * 10) / 10; }
+function averageOf(list) { if (!list || !list.length) return null; return list.reduce((sum, value) => sum + Number(value || 0), 0) / list.length; }
+function fmtPct(value) { return value == null || isNaN(value) ? '—' : round1(value) + '%'; }
+function gradeTone(value) { if (value == null || isNaN(value)) return 'blue'; if (value >= 80) return 'green'; if (value >= 70) return 'blue'; if (value >= 60) return 'amber'; return 'red'; }
+function ordinal(value) {
+  const n = Number(value) || 0, mod100 = n % 100, mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 13) return n + 'th';
+  if (mod10 === 1) return n + 'st';
+  if (mod10 === 2) return n + 'nd';
+  if (mod10 === 3) return n + 'rd';
+  return n + 'th';
+}
+function truncateText(text, max) { const value = String(text == null ? '' : text); return value.length > max ? value.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : value; }
+function examPercent(result, exam) { const max = Number(exam && exam.maxMarks) || 100; return max ? round1(Number(result.marks) / max * 100) : 0; }
+function academicYearRange(year) {
+  const match = String(year || '').match(/^(\d{4})\D+(\d{4})$/);
+  if (!match) return null;
+  return { start: match[1] + '-09-01', end: match[2] + '-08-31' };
+}
+function reportYears() {
+  const years = [...new Set(state.exams.map(e => e.year).filter(Boolean))];
+  if (state.settings.academicYear && !years.includes(state.settings.academicYear)) years.push(state.settings.academicYear);
+  if (!years.length) years.push('');
+  return years.sort((a, b) => String(b).localeCompare(String(a)));
+}
+function reportTermsFor(year) {
+  const terms = [...new Set(state.exams.filter(e => e.year === year && e.term).map(e => e.term))];
+  if (!terms.length && state.settings.term) terms.push(state.settings.term);
+  return terms;
+}
+function reportScopeStudents() {
+  if (state.role === 'Admin') return state.students.slice();
+  if (state.role === 'Teacher') { const allowed = teacherClassNames(); return state.students.filter(s => allowed.includes(s.className)); }
+  return linkedStudentIds().map(id => studentById(id)).filter(Boolean);
+}
+function reportContext() {
+  const students = reportScopeStudents();
+  if (!students.length) return { students: [], student: null, years: [], year: '', terms: [], term: '' };
+  const years = reportYears();
+  let year = ui.reportCards.year;
+  if (!years.includes(year)) year = years.includes(state.settings.academicYear) ? state.settings.academicYear : years[0];
+  const terms = reportTermsFor(year);
+  let term;
+  if (!ui.reportCards.termSet) term = terms.includes(state.settings.term) ? state.settings.term : '';
+  else term = ui.reportCards.term === '' || terms.includes(ui.reportCards.term) ? ui.reportCards.term : (terms.includes(state.settings.term) ? state.settings.term : '');
+  let student = studentById(ui.reportCards.studentId);
+  if (!student || !students.some(s => Number(s.id) === Number(student.id))) student = students[0];
+  ui.reportCards.studentId = student.id;
+  ui.reportCards.year = year;
+  ui.reportCards.term = term;
+  return { students, student, years, year, terms, term };
+}
+function cohortResultsForExam(exam) {
+  const ids = new Set(state.students.filter(s => s.className === exam.className && (!exam.section || s.section === exam.section)).map(s => Number(s.id)));
+  return state.results.filter(r => Number(r.examId) === Number(exam.id) && ids.has(Number(r.studentId))).map(r => ({ result: r, pct: examPercent(r, exam) }));
+}
+function reportStanding(avg) {
+  if (avg == null) return { label: 'Awaiting results', color: 'amber' };
+  if (avg >= 80) return { label: 'Excellent', color: 'green' };
+  if (avg >= 70) return { label: 'On track', color: 'blue' };
+  if (avg >= 60) return { label: 'Needs support', color: 'amber' };
+  return { label: 'At risk', color: 'red' };
+}
+function reportPeriodLabel(year, term) { return [year, term || 'All terms'].filter(Boolean).join(' · ') || 'Selected period'; }
+function reportDeltaText(studentAvg, classAvgValue) {
+  if (studentAvg == null || classAvgValue == null) return 'no class average available';
+  const diff = round1(studentAvg - classAvgValue);
+  if (Math.abs(diff) < 1) return 'in line with the class average of ' + fmtPct(classAvgValue);
+  return (diff > 0 ? diff + ' pts above' : Math.abs(diff) + ' pts below') + ' the class average of ' + fmtPct(classAvgValue);
+}
+function reportDeltaChip(studentAvg, classAvgValue) {
+  if (studentAvg == null || classAvgValue == null) return { text: 'No class average', cls: 'same' };
+  const diff = round1(studentAvg - classAvgValue);
+  if (Math.abs(diff) < 1) return { text: 'In line with class avg', cls: 'same' };
+  return { text: (diff > 0 ? '+' : '') + diff + ' pts vs class avg', cls: diff > 0 ? 'up' : 'down' };
+}
+function reportData(student, year, term) {
+  const scopeExams = state.exams.filter(e => e.className === student.className && (!e.section || e.section === student.section) && (!year || e.year === year) && (!term || e.term === term));
+  const scopeExamIds = new Set(scopeExams.map(e => Number(e.id)));
+  const rows = state.results
+    .filter(r => Number(r.studentId) === Number(student.id) && scopeExamIds.has(Number(r.examId)))
+    .map(r => {
+      const exam = examById(r.examId);
+      const cohort = cohortResultsForExam(exam);
+      return { result: r, exam, pct: examPercent(r, exam), classAvg: averageOf(cohort.map(item => item.pct)), cohortSize: cohort.length };
+    })
+    .sort((a, b) => String((a.exam || {}).date || '').localeCompare(String((b.exam || {}).date || '')) || Number(a.exam.id) - Number(b.exam.id));
+  const overall = averageOf(rows.map(row => row.pct));
+  const classStudents = state.students.filter(s => s.className === student.className);
+  const classExamIds = new Set(state.exams.filter(e => e.className === student.className && (!year || e.year === year) && (!term || e.term === term)).map(e => Number(e.id)));
+  const peers = classStudents.map(s => {
+    const marks = state.results.filter(r => Number(r.studentId) === Number(s.id) && classExamIds.has(Number(r.examId))).map(r => examPercent(r, examById(r.examId)));
+    return { student: s, avg: averageOf(marks), count: marks.length };
+  });
+  const assessedPeers = peers.filter(p => p.avg != null);
+  const classAverage = averageOf(assessedPeers.map(p => p.avg));
+  const rank = overall == null ? null : 1 + assessedPeers.filter(p => p.avg > overall + 0.0001).length;
+  const classSubjects = state.subjects.filter(s => (s.classes || []).includes(student.className));
+  const assessedSubjectIds = new Set(rows.map(row => Number(row.exam.subjectId)));
+  const subjectIds = new Set([...classSubjects.map(s => Number(s.id)), ...assessedSubjectIds]);
+  const subjectRows = [...subjectIds].map(id => subjectById(id)).filter(Boolean).map(subject => {
+    const subjectMarks = rows.filter(row => Number(row.exam.subjectId) === Number(subject.id));
+    const avg = averageOf(subjectMarks.map(row => row.pct));
+    const cohortValues = [];
+    subjectMarks.forEach(row => cohortResultsForExam(row.exam).forEach(item => cohortValues.push(item.pct)));
+    return { subject, rows: subjectMarks, avg, classAvg: averageOf(cohortValues), examCount: subjectMarks.length };
+  });
+  subjectRows.sort((a, b) => {
+    if (a.avg == null && b.avg == null) return a.subject.name.localeCompare(b.subject.name);
+    if (a.avg == null) return 1;
+    if (b.avg == null) return -1;
+    return b.avg - a.avg || a.subject.name.localeCompare(b.subject.name);
+  });
+  const assessedSubjects = subjectRows.filter(row => row.avg != null);
+  const unassessedSubjects = subjectRows.filter(row => row.avg == null);
+  const range = academicYearRange(year);
+  const studentAttendance = state.attendance.filter(a => Number(a.studentId) === Number(student.id));
+  const attendance = range ? studentAttendance.filter(a => String(a.date || '') >= range.start && String(a.date || '') <= range.end) : studentAttendance;
+  const attCounts = { present: 0, absent: 0, late: 0, excused: 0 };
+  attendance.forEach(a => { if (attCounts[a.status] != null) attCounts[a.status]++; });
+  const attTotal = attendance.length;
+  const attRate = attTotal ? round1((attCounts.present + attCounts.late + attCounts.excused) / attTotal * 100) : null;
+  const attRows = attendance.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 6);
+  const strengths = assessedSubjects.filter(row => row.avg >= 80 || (row.classAvg != null && row.avg >= row.classAvg + 5)).sort((a, b) => b.avg - a.avg).slice(0, 3);
+  const focus = assessedSubjects.filter(row => row.avg < 70 || (row.classAvg != null && row.avg <= row.classAvg - 5)).sort((a, b) => a.avg - b.avg).slice(0, 3);
+  return {
+    student, year, term, rows, overall, classAverage, rank, classSize: classStudents.length, assessedCount: assessedPeers.length,
+    subjectRows, assessedSubjects, unassessedSubjects, attCounts, attTotal, attRate, attRows, strengths, focus, standing: reportStanding(overall)
+  };
+}
+function subjectRowHtml(row) {
+  const tone = gradeTone(row.avg);
+  const chip = reportDeltaChip(row.avg, row.classAvg);
+  const studentWidth = Math.max(3, Math.min(100, row.avg));
+  const classWidth = row.classAvg == null ? 0 : Math.max(3, Math.min(100, row.classAvg));
+  return `<div class="rc-subject" data-subject="${esc(row.subject.name)}">
+    <div class="rc-subject-head">
+      <div><span class="rc-subject-name">${esc(row.subject.name)}</span> <span class="rc-subject-meta">${row.examCount} exam${row.examCount === 1 ? '' : 's'}</span></div>
+      <div class="rc-subject-score"><strong>${fmtPct(row.avg)}</strong>${badge(grade(row.avg), tone)}<span class="rc-delta ${chip.cls}">${esc(chip.text)}</span></div>
+    </div>
+    <div class="rc-compare-row"><span class="rc-compare-label">Student</span><div class="bar-track"><div class="bar-fill ${tone}" style="width:${studentWidth}%"></div></div><span class="rc-compare-val">${fmtPct(row.avg)}</span></div>
+    <div class="rc-compare-row"><span class="rc-compare-label">Class avg</span><div class="bar-track"><div class="bar-fill grey" style="width:${classWidth}%"></div></div><span class="rc-compare-val">${row.classAvg == null ? '—' : fmtPct(row.classAvg)}</span></div>
+  </div>`;
+}
+function subjectSectionHtml(d) {
+  return `<div class="card rc-section" id="rc-subjects">
+    <div class="card-head"><h2>📚 Subject performance vs class average</h2><div class="rc-legend"><span><i class="rc-swatch blue"></i> Student</span><span><i class="rc-swatch grey"></i> Class average</span></div></div>
+    ${d.assessedSubjects.length ? d.assessedSubjects.map(subjectRowHtml).join('') : '<div class="empty">No subject marks have been published for this period yet.</div>'}
+    ${d.unassessedSubjects.length ? `<div class="rc-unassessed"><strong>Not yet assessed:</strong> ${d.unassessedSubjects.map(row => `<span class="chip">${esc(row.subject.name)}</span>`).join('')}</div>` : ''}
+    ${d.assessedSubjects.length ? `<div class="muted rc-section-note">Subject averages use the published exams in ${esc(reportPeriodLabel(d.year, d.term))}; class averages use students in the same class and exam group.</div>` : ''}
+  </div>`;
+}
+function reportProgressSvg(rows) {
+  const width = 680, height = 252, padL = 34, padR = 16, padT = 28, padB = 62;
+  const plotW = width - padL - padR, plotH = height - padT - padB;
+  const count = rows.length;
+  if (!count) return '';
+  const band = plotW / count;
+  const barW = count === 1 ? 42 : Math.min(34, Math.max(10, (band - 18) / 2 - 4));
+  const gap = 6;
+  let svg = `<svg class="rc-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Student marks compared with class averages across exams" preserveAspectRatio="xMidYMid meet">`;
+  [0, 25, 50, 75, 100].forEach(value => {
+    const y = padT + plotH - value / 100 * plotH;
+    svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"${value ? ' stroke-dasharray="3 4"' : ''}/>`;
+    svg += `<text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${value}</text>`;
+  });
+  svg += `<line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1"/>`;
+  const points = [];
+  rows.forEach((row, index) => {
+    const center = padL + band * (index + 0.5);
+    const studentPct = Math.max(0, Math.min(100, row.pct));
+    const studentX = center - gap / 2 - barW;
+    const studentH = Math.max(2, studentPct / 100 * plotH);
+    const studentY = padT + plotH - studentH;
+    svg += `<rect x="${studentX.toFixed(1)}" y="${studentY.toFixed(1)}" width="${barW.toFixed(1)}" height="${studentH.toFixed(1)}" rx="3" fill="#2563eb"><title>${esc(row.exam.name)}: ${fmtPct(row.pct)}</title></rect>`;
+    if (row.classAvg != null) {
+      const classPct = Math.max(0, Math.min(100, row.classAvg));
+      const classX = center + gap / 2;
+      const classH = Math.max(1, classPct / 100 * plotH);
+      const classY = padT + plotH - classH;
+      svg += `<rect x="${classX.toFixed(1)}" y="${classY.toFixed(1)}" width="${barW.toFixed(1)}" height="${classH.toFixed(1)}" rx="3" fill="#cbd5e1"><title>${esc(row.exam.name)} class average: ${fmtPct(row.classAvg)}</title></rect>`;
+    }
+    svg += `<text x="${(studentX + barW / 2).toFixed(1)}" y="${(studentY - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">${fmtPct(row.pct)}</text>`;
+    points.push({ x: studentX + barW / 2, y: studentY });
+    const subjectLabel = truncateText(subjectName(row.exam.subjectId), 13);
+    const dateLabel = dateNice(row.exam.date).replace(/, \d{4}$/, '');
+    const typeLabel = truncateText((row.exam.type || 'Exam') + (row.exam.section ? ' · ' + row.exam.section : ''), 15);
+    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 17).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">${esc(subjectLabel)}</text>`;
+    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 30).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64748b">${esc(typeLabel)}</text>`;
+    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 43).toFixed(1)}" text-anchor="middle" font-size="9" fill="#94a3b8">${esc(dateLabel)}</text>`;
+  });
+  if (points.length > 1) svg += `<polyline points="${points.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="none" stroke="#1d4ed8" stroke-width="2" opacity="0.6"/>`;
+  points.forEach(p => { svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="#fff" stroke="#1d4ed8" stroke-width="2"/>`; });
+  svg += '</svg>';
+  return svg;
+}
+function attendanceDonutSvg(counts, rate) {
+  const total = ATT_STATUSES.reduce((sum, status) => sum + (counts[status] || 0), 0);
+  const radius = 54, circumference = 2 * Math.PI * radius, cx = 70, cy = 70;
+  const colors = { present: '#16a34a', late: '#d97706', excused: '#2563eb', absent: '#dc2626' };
+  let offset = 0, segments = '';
+  ['present', 'late', 'excused', 'absent'].forEach(status => {
+    const value = counts[status] || 0;
+    if (!value || !total) return;
+    const length = value / total * circumference;
+    segments += `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${colors[status]}" stroke-width="16" stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"><title>${status}: ${value}</title></circle>`;
+    offset += length;
+  });
+  return `<svg class="rc-donut" viewBox="0 0 140 140" role="img" aria-label="Attendance ${fmtPct(rate)}"><circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#e2e8f0" stroke-width="16"/>${segments}<text x="${cx}" y="${cy - 1}" text-anchor="middle" font-size="24" font-weight="800" fill="#0f172a">${rate == null ? '—' : Math.round(rate) + '%'}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="9" fill="#64748b" letter-spacing=".06em">ATTENDANCE</text></svg>`;
+}
+function attendanceCardHtml(d) {
+  const legendMeta = [['present', 'Present', '#16a34a'], ['late', 'Late', '#d97706'], ['excused', 'Excused', '#2563eb'], ['absent', 'Absent', '#dc2626']];
+  const legend = legendMeta.map(([status, label, color]) => `<div class="rc-legend-item"><i class="rc-dot" style="background:${color}"></i><span>${label}</span><strong>${d.attCounts[status]}</strong><span class="muted">· ${d.attTotal ? Math.round(d.attCounts[status] / d.attTotal * 100) + '%' : '0%'}</span></div>`).join('');
+  const statusTone = { present: 'green', late: 'amber', excused: 'blue', absent: 'red' };
+  const recent = d.attRows.map(a => `<tr><td>${esc(dateNice(a.date))}</td><td>${badge(String(a.status || '').charAt(0).toUpperCase() + String(a.status || '').slice(1), statusTone[a.status] || '')}</td><td>${esc(a.className || '—')}${a.section ? ' / ' + esc(a.section) : ''}</td><td class="muted">${esc(a.remarks || '—')}</td></tr>`).join('');
+  return `<div class="card rc-section" id="rc-attendance">
+    <div class="card-head"><h2>🗓️ Attendance summary</h2>${d.attTotal ? badge(d.attTotal + ' day' + (d.attTotal === 1 ? '' : 's') + ' recorded', 'teal') : ''}</div>
+    ${d.attTotal ? `<div class="rc-attendance">${attendanceDonutSvg(d.attCounts, d.attRate)}<div class="rc-donut-legend">${legend}<div class="muted" style="margin-top:6px">Full academic year ${esc(d.year || state.settings.academicYear)}. The rate counts present, late and excused days as attended.</div></div></div>
+      ${d.attRows.length ? `<div class="table-wrap rc-att-table"><table><thead><tr><th>Recent day</th><th>Status</th><th>Class</th><th>Remarks</th></tr></thead><tbody>${recent}</tbody></table></div>` : ''}` : `<div class="empty">No attendance records for ${esc(d.year || 'this academic year')} yet.</div>`}
+  </div>`;
+}
+function progressCardHtml(d) {
+  return `<div class="card rc-section" id="rc-progress">
+    <div class="card-head"><h2>📈 Progress across exams</h2><div class="rc-legend"><span><i class="rc-swatch blue"></i> Student</span><span><i class="rc-swatch grey"></i> Class average</span></div></div>
+    ${d.rows.length ? `<div class="rc-chart-wrap">${reportProgressSvg(d.rows)}</div><div class="muted">${esc(reportPeriodLabel(d.year, d.term))} · ${d.rows.length} published exam${d.rows.length === 1 ? '' : 's'} · each bar shows the percentage of that exam's maximum marks.</div>` : '<div class="empty">No published exams in this period yet.</div>'}
+  </div>`;
+}
+function reportNarrative(d, student, period) {
+  const first = String(student.name || 'The student').split(/\s+/)[0];
+  const top = d.strengths[0] || d.assessedSubjects[0] || null;
+  const focus = d.focus[0] || null;
+  if (!d.rows.length) {
+    const attSentence = d.attTotal ? `Attendance for the academic year is ${fmtPct(d.attRate)} with ${d.attCounts.absent} recorded absence${d.attCounts.absent === 1 ? '' : 's'} across ${d.attTotal} recorded day${d.attTotal === 1 ? '' : 's'}.` : 'No attendance records are available for this academic year yet.';
+    return `No marks have been published for ${first} in ${period}. ${attSentence} Once assessments are published, this report will summarise subject performance against the class average, progress across exams and areas for development.`;
+  }
+  let text = `${first} recorded an overall average of ${fmtPct(d.overall)} (grade ${grade(d.overall)}) across ${d.rows.length} published exam${d.rows.length === 1 ? '' : 's'} in ${period}.`;
+  if (d.rank && d.classAverage != null) text += ` ${first} ranks ${ordinal(d.rank)} of ${d.assessedCount} assessed student${d.assessedCount === 1 ? '' : 's'} in ${student.className}; this class rank is measured against a class average of ${fmtPct(d.classAverage)}.`;
+  if (top) text += ` The strongest result is ${top.subject.name} at ${fmtPct(top.avg)} (grade ${grade(top.avg)}), ${reportDeltaText(top.avg, top.classAvg)}.`;
+  if (focus) text += ` ${focus.subject.name} needs the most attention at ${fmtPct(focus.avg)} (grade ${grade(focus.avg)}), ${reportDeltaText(focus.avg, focus.classAvg)}; short, regular practice and a check-in with the subject teacher are recommended.`;
+  else if (d.assessedSubjects.length) text += ' No subject is currently flagged for concern, so continuing the current study routine is encouraged.';
+  if (d.attTotal) text += ` Attendance for the academic year is ${fmtPct(d.attRate)} (${d.attCounts.absent} absence${d.attCounts.absent === 1 ? '' : 's'} from ${d.attTotal} recorded day${d.attTotal === 1 ? '' : 's'}).`;
+  else text += ' No attendance records are available for this academic year yet.';
+  return text;
+}
+function analysisCardHtml(d) {
+  const period = reportPeriodLabel(d.year, d.term);
+  const strengths = d.strengths.length
+    ? d.strengths.map(row => `<li><strong>${esc(row.subject.name)}</strong> — ${fmtPct(row.avg)} (grade ${grade(row.avg)}), ${esc(reportDeltaText(row.avg, row.classAvg))}.</li>`).join('')
+    : `<li class="muted">${d.rows.length ? 'No standout strengths yet; performance is still developing across the assessed subjects.' : 'No published results to analyse yet.'}</li>`;
+  const focus = d.focus.length
+    ? d.focus.map(row => `<li><strong>${esc(row.subject.name)}</strong> — ${fmtPct(row.avg)} (grade ${grade(row.avg)}), ${esc(reportDeltaText(row.avg, row.classAvg))}.</li>`).join('')
+    : `<li class="muted">${d.rows.length ? 'No subject is currently flagged for concern. Keep up the current study routine.' : 'No published results to analyse yet.'}</li>`;
+  return `<div class="card rc-section" id="rc-analysis">
+    <div class="card-head"><h2>🧠 Strengths, Weaknesses &amp; Narrative Analysis</h2>${badge(d.standing.label, d.standing.color)}</div>
+    <div class="rc-standing">
+      <span><strong>Class Rank:</strong> ${d.rank ? `${ordinal(d.rank)} of ${d.assessedCount}` : 'Not ranked yet'}</span>
+      <span><strong>Class Average:</strong> ${fmtPct(d.classAverage)}</span>
+      <span><strong>Attendance:</strong> ${fmtPct(d.attRate)}</span>
+      <span><strong>Period:</strong> ${esc(period)}</span>
+    </div>
+    <div class="muted rc-standing-note">Class rank and class average use students in the same class with published results in this period.</div>
+    <div class="rc-two-col">
+      <div class="rc-insight good"><h3>✅ Strengths</h3><ul>${strengths}</ul></div>
+      <div class="rc-insight focus"><h3>🎯 Areas for improvement</h3><ul>${focus}</ul></div>
+    </div>
+    <h3 class="rc-narrative-title">Narrative analysis</h3>
+    <div class="rc-narrative" id="rcNarrative">${esc(reportNarrative(d, d.student, period))}</div>
+  </div>`;
+}
+function examDetailCardHtml(d) {
+  return `<div class="card rc-section" id="rc-exams">
+    <div class="card-head"><h2>📝 Exam details <span class="count">${d.rows.length}</span></h2><span class="muted">${esc(reportPeriodLabel(d.year, d.term))}</span></div>
+    ${d.rows.length ? `<div class="table-wrap"><table class="rc-exam-table"><thead><tr><th>Exam</th><th>Subject</th><th>Type</th><th>Date</th><th>Term</th><th>Marks</th><th>Score</th><th>Grade</th><th>Class avg</th><th>Remarks</th></tr></thead><tbody>${d.rows.map(row => `<tr><td><strong>${esc(row.exam.name)}</strong></td><td>${esc(subjectName(row.exam.subjectId))}</td><td>${esc(row.exam.type || '—')}</td><td>${esc(dateNice(row.exam.date))}</td><td>${esc(row.exam.term || '—')}</td><td>${esc(row.result.marks)} / ${esc(row.exam.maxMarks)}</td><td><strong>${fmtPct(row.pct)}</strong></td><td>${badge(grade(row.pct), gradeTone(row.pct))}</td><td>${fmtPct(row.classAvg)}</td><td>${esc(row.result.remarks || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No exam results have been published for this selection.</div>'}
+  </div>`;
+}
+function reportCardHtml(ctx) {
+  const { student, year, term } = ctx;
+  const d = reportData(student, year, term);
+  const period = reportPeriodLabel(year, term);
+  const guardian = state.parents.filter(p => (p.children || []).map(Number).includes(Number(student.id))).map(p => p.name).join(', ') || '—';
+  const initials = String(student.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join('') || '?';
+  return `<article class="report-card" id="reportCard" data-student-id="${Number(student.id)}" data-year="${esc(year)}" data-term="${esc(term)}">
+    <div class="rc-hero">
+      <div class="rc-hero-main">
+        <div class="rc-school"><span class="rc-crest">🏫</span><div><div class="rc-school-name">${esc(state.settings.siteName)}</div><div class="rc-school-sub">Student Report Card · ${esc(period)}</div></div></div>
+        <h1 class="rc-title">Student Report Card</h1>
+        <div class="rc-student-line">
+          <span class="rc-avatar">${esc(initials)}</span>
+          <div><strong>${esc(student.name)}</strong><div class="rc-student-meta">${esc(student.className)}${student.section ? ' / ' + esc(student.section) : ''} · Enrollment ${esc(student.enrollmentNo || '—')} · ${esc(student.status || 'Active')}</div></div>
+          <span class="rc-hero-badge">${badge(d.standing.label, d.standing.color)}</span>
+        </div>
+      </div>
+      <div class="rc-hero-side">
+        <div class="rc-meta"><span>Academic period</span><strong>${esc(period)}</strong></div>
+        <div class="rc-meta"><span>Generated</span><strong>${esc(dateNice(todayISO()))}</strong></div>
+        <div class="rc-meta"><span>Guardian</span><strong>${esc(guardian)}</strong></div>
+      </div>
+    </div>
+    ${student.status && student.status !== 'Active' ? notice(`Student status is <strong>${esc(student.status)}</strong>; this report reflects the published results on record.`, true) : ''}
+    <div class="stats-grid rc-stats">
+      ${statCard('Overall Average', fmtPct(d.overall), d.rows.length ? `${d.rows.length} exam${d.rows.length === 1 ? '' : 's'} · ${esc(period)}` : 'No published results yet', gradeTone(d.overall))}
+      ${statCard('Overall Grade', d.overall == null ? '—' : esc(grade(d.overall)), d.overall == null ? 'Awaiting results' : 'Computed from percentage', gradeTone(d.overall))}
+      ${statCard('Class Rank', d.rank ? `#${d.rank} of ${d.assessedCount}` : '—', d.rank ? `${esc(student.className)} · ${d.assessedCount} assessed` : 'Not ranked yet', 'purple')}
+      ${statCard('Class Average', fmtPct(d.classAverage), d.assessedCount ? `${d.assessedCount} assessed in ${esc(student.className)}` : 'No class data yet', 'blue')}
+      ${statCard('Attendance', d.attRate == null ? '—' : fmtPct(d.attRate), d.attTotal ? `${d.attTotal} record${d.attTotal === 1 ? '' : 's'} · ${d.attCounts.absent} absent` : 'No records this year', d.attRate != null && d.attRate < 75 ? 'red' : 'teal')}
+    </div>
+    <div class="rc-two">
+      ${subjectSectionHtml(d)}
+      ${attendanceCardHtml(d)}
+    </div>
+    ${progressCardHtml(d)}
+    ${analysisCardHtml(d)}
+    ${examDetailCardHtml(d)}
+    <div class="rc-signatures">
+      <div class="rc-signature">Class Teacher's Signature</div>
+      <div class="rc-signature">Principal's Signature</div>
+    </div>
+    <div class="rc-footnote">Report generated on ${esc(dateNice(todayISO()))} for ${esc(student.name)} · ${esc(state.settings.siteName)} · Static demo data</div>
+  </article>`;
+}
+function reportFilterHtml(ctx) {
+  const { students, student, year, term, years, terms } = ctx;
+  const canPick = state.role === 'Admin' || state.role === 'Teacher' || students.length > 1;
+  const studentControl = canPick
+    ? `<select id="rcStudent" onchange="setReportStudent(this.value)">${students.map(s => `<option value="${s.id}"${Number(s.id) === Number(student.id) ? ' selected' : ''}>${esc(s.name)} — ${esc(s.className)}${s.section ? '/' + esc(s.section) : ''}${s.status && s.status !== 'Active' ? ' (' + esc(s.status) + ')' : ''}</option>`).join('')}</select>`
+    : `<div class="rc-fixed-student"><strong>${esc(student.name)}</strong><span class="muted">${esc(student.className)}${student.section ? ' / ' + esc(student.section) : ''} · ${esc(student.enrollmentNo || '')}</span></div>`;
+  const yearControl = `<select id="rcYear" onchange="setReportYear(this.value)">${years.map(y => `<option value="${esc(y)}"${y === year ? ' selected' : ''}>${esc(y)}</option>`).join('')}</select>`;
+  const termControl = `<select id="rcTerm" onchange="setReportTerm(this.value)"><option value=""${term === '' ? ' selected' : ''}>All terms</option>${terms.map(t => `<option value="${esc(t)}"${t === term ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  let scopeNote = '';
+  if (state.role === 'Admin') scopeNote = `All ${students.length} student${students.length === 1 ? '' : 's'} are available to administrators.`;
+  else if (state.role === 'Teacher') { const classes = teacherClassNames(); scopeNote = classes.length ? `Teacher view is limited to students in your classes: ${classes.join(', ')}.` : 'No classes are assigned to your account yet.'; }
+  else scopeNote = students.length > 1 ? 'Choose which linked student to view.' : 'Showing the student linked to your account.';
+  return `<div class="card no-print rc-filters">
+    <div class="form-grid">
+      <div class="field"><label${canPick ? ' for="rcStudent"' : ''}>Student</label>${studentControl}</div>
+      <div class="field"><label for="rcYear">Academic year</label>${yearControl}</div>
+      <div class="field"><label for="rcTerm">Term</label>${termControl}</div>
+    </div>
+    <div class="muted" style="margin-top:8px">${esc(scopeNote)}</div>
+  </div>`;
+}
+function renderReportCardsPage() {
+  const ctx = reportContext();
+  const actions = `<button class="btn secondary small no-print" onclick="exportReportCsv()">⬇ Export CSV</button><button class="btn small no-print" onclick="printReportCard()">🖨 Print / Save PDF</button>`;
+  const head = pageHead('Report Cards', 'Printable student report cards with subject analysis, attendance summary and exam detail.', actions);
+  if (!ctx.students.length) {
+    let msg = 'No students are available to report on yet.';
+    if (state.role === 'Teacher') msg = 'No students are assigned to your classes yet.';
+    else if (state.role === 'Student' || state.role === 'Parent') msg = 'No student profile is linked to this account yet.';
+    return `${head}${notice(esc(msg), true)}`;
+  }
+  return `${head}${reportFilterHtml(ctx)}${reportCardHtml(ctx)}`;
+}
+function setReportStudent(value) { const id = Number(value); if (id) { ui.reportCards.studentId = id; render(); } }
+function setReportYear(value) {
+  ui.reportCards.year = value;
+  if (ui.reportCards.termSet && ui.reportCards.term && !reportTermsFor(value).includes(ui.reportCards.term)) ui.reportCards.term = '';
+  render();
+}
+function setReportTerm(value) { ui.reportCards.term = value || ''; ui.reportCards.termSet = true; render(); }
+function reportCsvCell(value) { return `"${String(value == null ? '' : value).replace(/"/g, '""')}"`; }
+function buildReportCsv(d) {
+  const period = reportPeriodLabel(d.year, d.term);
+  const rows = [];
+  rows.push(['School', state.settings.siteName]);
+  rows.push(['Report Card', d.student.name]);
+  rows.push(['Class', d.student.className + (d.student.section ? ' / ' + d.student.section : '')]);
+  rows.push(['Enrollment', d.student.enrollmentNo || '']);
+  rows.push(['Academic Year', d.year || '']);
+  rows.push(['Term', d.term || 'All terms']);
+  rows.push(['Period', period]);
+  rows.push(['Overall Average (%)', d.overall == null ? '' : round1(d.overall)]);
+  rows.push(['Overall Grade', d.overall == null ? '' : grade(d.overall)]);
+  rows.push(['Class Rank', d.rank ? d.rank + ' of ' + d.assessedCount : 'Not ranked']);
+  rows.push(['Class Average (%)', d.classAverage == null ? '' : round1(d.classAverage)]);
+  rows.push(['Attendance Rate (%)', d.attRate == null ? '' : round1(d.attRate)]);
+  rows.push(['Attendance Present', d.attCounts.present]);
+  rows.push(['Attendance Late', d.attCounts.late]);
+  rows.push(['Attendance Excused', d.attCounts.excused]);
+  rows.push(['Attendance Absent', d.attCounts.absent]);
+  rows.push([]);
+  rows.push(['Subject', 'Exams', 'Student Average (%)', 'Grade', 'Class Average (%)', 'Difference (pts)']);
+  d.assessedSubjects.forEach(row => rows.push([row.subject.name, row.examCount, round1(row.avg), grade(row.avg), row.classAvg == null ? '' : round1(row.classAvg), row.classAvg == null ? '' : round1(row.avg - row.classAvg)]));
+  d.unassessedSubjects.forEach(row => rows.push([row.subject.name, 0, '', 'Not assessed', '', '']));
+  rows.push([]);
+  rows.push(['Exam', 'Subject', 'Type', 'Term', 'Date', 'Marks', 'Max Marks', 'Percentage (%)', 'Grade', 'Class Average (%)', 'Remarks']);
+  d.rows.forEach(row => rows.push([row.exam.name, subjectName(row.exam.subjectId), row.exam.type || '', row.exam.term || '', row.exam.date || '', row.result.marks, row.exam.maxMarks, round1(row.pct), grade(row.pct), row.classAvg == null ? '' : round1(row.classAvg), row.result.remarks || '']));
+  rows.push([]);
+  rows.push(['Narrative', reportNarrative(d, d.student, period)]);
+  return rows.map(row => row.map(reportCsvCell).join(',')).join('\r\n');
+}
+function downloadTextFile(filename, text, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.style.display = 'none';
+  document.body.appendChild(link); link.click(); link.remove();
+  URL.revokeObjectURL(url);
+}
+function exportReportCsv() {
+  const ctx = reportContext();
+  if (!ctx.student) { toast('No student is available to export.'); return; }
+  const d = reportData(ctx.student, ctx.year, ctx.term);
+  const csv = buildReportCsv(d);
+  const safeName = String(ctx.student.name || 'student').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'student';
+  const fileYear = String(ctx.year || 'year').replace(/[^0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'year';
+  const fileTerm = (ctx.term || 'all-terms').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'all-terms';
+  downloadTextFile(`report-card-${safeName}-${fileYear}-${fileTerm}.csv`, csv, 'text/csv;charset=utf-8');
+  logAction('Exported report card CSV', `${ctx.student.name} · ${reportPeriodLabel(ctx.year, ctx.term)}`);
+  save(); toast('Report card CSV exported.');
+}
+function printReportCard() {
+  if (!document.getElementById('reportCard')) { toast('Open a report card to print.'); return; }
+  window.print();
+}
+function exportReportCardCsv() { return exportReportCsv(); }
+function printReport() { return printReportCard(); }
+
+/* ---------- system updates (Admin only, simulated) ---------- */
+const UPDATE_PROMPT_KEY = 'school_crm_update_prompt_seen';
+const UPDATE_RELEASE_NOTES = [
+  'Printable student report cards with CSV export and print / Save as PDF',
+  'Subject performance vs class average and progress-across-exams charts',
+  'One-click System Updates with release notes, history and audit logging',
+  'Attendance insights, class ranking and narrative analysis on report cards',
+  'Responsive layout, accessibility and performance refinements'
+];
+const UPDATE_STEPS = [
+  { at: 0, label: 'Downloading release package', detail: 'Fetching school-crm-v1.1.0.zip (simulated)' },
+  { at: 20, label: 'Verifying package integrity', detail: 'Checksum and signature checks passed' },
+  { at: 36, label: 'Backing up the current installation', detail: 'Rollback snapshot created' },
+  { at: 54, label: 'Installing application files', detail: '12 files updated' },
+  { at: 72, label: 'Running database migrations', detail: 'No breaking schema changes' },
+  { at: 88, label: 'Clearing caches and running health checks', detail: 'All health checks passed' }
+];
+let updatePromptMemory = false;
+function updatePromptSeen() { if (updatePromptMemory) return true; try { return sessionStorage.getItem(UPDATE_PROMPT_KEY) === '1'; } catch (e) { return false; } }
+function markUpdatePromptSeen() { updatePromptMemory = true; try { sessionStorage.setItem(UPDATE_PROMPT_KEY, '1'); } catch (e) {} }
+function resetUpdatePromptSeen() { updatePromptMemory = false; try { sessionStorage.removeItem(UPDATE_PROMPT_KEY); } catch (e) {} }
+function updateAvailable() { return String(state.update.latestVersion) !== String(state.update.installedVersion); }
+function updateBadgeCount() { return updateAvailable() ? 1 : 0; }
+function updateStepIndex(progress) { let index = 0; UPDATE_STEPS.forEach((step, i) => { if (progress >= step.at) index = i; }); return index; }
+function checkForUpdates() {
+  if (state.role !== 'Admin') return;
+  if (ui.updates.applying) { toast('An update is already in progress.'); return; }
+  if (ui.updates.checking) return;
+  ui.updates.checking = true;
+  ui.updates.prompt = false;
+  ui.updates.modal = 'checking';
+  if (ui.updates.checkTimer) { clearTimeout(ui.updates.checkTimer); ui.updates.checkTimer = null; }
+  render();
+  ui.updates.checkTimer = setTimeout(() => {
+    ui.updates.checkTimer = null;
+    ui.updates.checking = false;
+    state.update.checkedAt = new Date().toISOString();
+    const available = updateAvailable();
+    logAction('Checked for updates', available ? `v${state.update.latestVersion} available (installed v${state.update.installedVersion})` : `Up to date on v${state.update.installedVersion}`);
+    save();
+    ui.updates.modal = available ? 'available' : 'uptodate';
+    render();
+  }, 900);
+}
+function openUpdateModal() {
+  if (state.role !== 'Admin') return;
+  if (ui.updates.applying) { ui.updates.modal = 'progress'; renderUpdateLayer(); return; }
+  if (ui.updates.checking) { ui.updates.modal = 'checking'; renderUpdateLayer(); return; }
+  ui.updates.prompt = false;
+  ui.updates.modal = updateAvailable() ? 'available' : 'uptodate';
+  renderUpdateLayer();
+}
+function closeUpdateModal() {
+  if (ui.updates.applying) return;
+  if (ui.updates.checking) {
+    if (ui.updates.checkTimer) { clearTimeout(ui.updates.checkTimer); ui.updates.checkTimer = null; }
+    ui.updates.checking = false;
+    ui.updates.modal = null;
+    render();
+    return;
+  }
+  const wasSuccess = ui.updates.modal === 'success';
+  ui.updates.modal = null;
+  if (wasSuccess) render(); else renderUpdateLayer();
+}
+function remindLater() {
+  markUpdatePromptSeen();
+  ui.updates.prompt = false;
+  if (ui.updates.applying) { renderUpdateLayer(); return; }
+  if (ui.updates.checking) {
+    if (ui.updates.checkTimer) { clearTimeout(ui.updates.checkTimer); ui.updates.checkTimer = null; }
+    ui.updates.checking = false;
+    ui.updates.modal = null;
+    render();
+    toast('Update reminder postponed until next session.');
+    return;
+  }
+  const wasSuccess = ui.updates.modal === 'success';
+  ui.updates.modal = null;
+  if (wasSuccess) render(); else renderUpdateLayer();
+  toast('Update reminder postponed until next session.');
+}
+function dismissUpdatePrompt() {
+  markUpdatePromptSeen();
+  ui.updates.prompt = false;
+  renderUpdateLayer();
+}
+function startUpdate() {
+  if (state.role !== 'Admin') return;
+  if (ui.updates.applying) return;
+  if (!updateAvailable()) {
+    ui.updates.prompt = false;
+    ui.updates.modal = 'uptodate';
+    renderUpdateLayer();
+    toast('School CRM is already up to date.');
+    return;
+  }
+  markUpdatePromptSeen();
+  if (ui.updates.checkTimer) { clearTimeout(ui.updates.checkTimer); ui.updates.checkTimer = null; }
+  ui.updates.checking = false;
+  ui.updates.prompt = false;
+  ui.updates.modal = 'progress';
+  ui.updates.applying = true;
+  ui.updates.progress = 0;
+  ui.updates.step = 0;
+  renderUpdateLayer();
+  if (ui.updates.timer) clearInterval(ui.updates.timer);
+  ui.updates.timer = setInterval(() => {
+    if (!ui.updates.applying) { clearInterval(ui.updates.timer); ui.updates.timer = null; return; }
+    ui.updates.progress = Math.min(100, ui.updates.progress + 10);
+    ui.updates.step = updateStepIndex(ui.updates.progress);
+    if (ui.updates.progress >= 100) { finishUpdate(); return; }
+    renderUpdateLayer();
+  }, 200);
+}
+function finishUpdate() {
+  if (ui.updates.timer) { clearInterval(ui.updates.timer); ui.updates.timer = null; }
+  const from = state.update.installedVersion;
+  const to = state.update.latestVersion;
+  state.update.installedVersion = to;
+  state.update.checkedAt = new Date().toISOString();
+  const history = Array.isArray(state.update.history) ? state.update.history : [];
+  const entryId = history.reduce((max, entry) => Math.max(max, Number(entry.id) || 0), 0) + 1;
+  history.unshift({ id: entryId, version: to, fromVersion: from, installedAt: new Date().toISOString(), user: (currentUser() || {}).name || state.role, note: 'Simulated one-click update from the demo update center' });
+  state.update.history = history;
+  logAction('System update installed', `Updated from v${from} to v${to} (simulated)`);
+  save();
+  ui.updates.applying = false;
+  ui.updates.progress = 100;
+  ui.updates.step = UPDATE_STEPS.length - 1;
+  ui.updates.modal = 'success';
+  render();
+  toast(`School CRM updated to v${to}.`);
+}
+function cancelUpdateSimulation() {
+  if (ui.updates.timer) { clearInterval(ui.updates.timer); ui.updates.timer = null; }
+  if (ui.updates.checkTimer) { clearTimeout(ui.updates.checkTimer); ui.updates.checkTimer = null; }
+  if (ui.updates.autoTimer) { clearTimeout(ui.updates.autoTimer); ui.updates.autoTimer = null; }
+  ui.updates.checking = false;
+  ui.updates.applying = false;
+  ui.updates.progress = 0;
+  ui.updates.step = 0;
+  ui.updates.modal = null;
+  ui.updates.prompt = false;
+}
+function maybeAutoShowUpdatePrompt() {
+  if (state.role !== 'Admin' || !updateAvailable()) return;
+  if (state.tab === 'system-updates') return;
+  if (ui.updates.prompt || ui.updates.modal || ui.updates.applying || ui.updates.checking) return;
+  if (ui.updates.autoTimer || updatePromptSeen()) return;
+  ui.updates.autoTimer = setTimeout(() => {
+    ui.updates.autoTimer = null;
+    if (state.role !== 'Admin' || !updateAvailable()) return;
+    if (state.tab === 'system-updates' || ui.updates.prompt || ui.updates.modal || ui.updates.applying || ui.updates.checking) return;
+    if (updatePromptSeen()) return;
+    markUpdatePromptSeen();
+    ui.updates.prompt = true;
+    renderUpdateLayer();
+  }, 800);
+}
+function viewUpdateAudit() { ui.updates.modal = null; ui.updates.prompt = false; go('audit'); }
+function renderUpdateLayer() {
+  const layer = document.getElementById('updateLayer');
+  if (!layer) return;
+  if (state.role !== 'Admin') { layer.innerHTML = ''; return; }
+  let html = '';
+  if (ui.updates.prompt) html += updatePromptHtml();
+  if (ui.updates.modal) html += updateModalHtml();
+  layer.innerHTML = html;
+}
+function updatePromptHtml() {
+  const u = state.update;
+  return `<div id="updatePrompt" class="update-prompt no-print" role="status" aria-live="polite">
+    <button class="update-prompt-close" onclick="dismissUpdatePrompt()" aria-label="Dismiss update notification">×</button>
+    <div class="update-prompt-head"><span class="update-prompt-icon">⬆️</span><div><strong>Update available</strong><div class="muted">v${esc(u.installedVersion)} → v${esc(u.latestVersion)} · ${esc(u.releaseName || 'New release')}</div></div></div>
+    <div class="update-prompt-body">A new School CRM release is ready to install. Updating is simulated in this demo and takes about two seconds.</div>
+    <div class="update-prompt-actions"><button class="btn small" id="updatePromptInstallBtn" onclick="startUpdate()">Update now</button><button class="btn secondary small" onclick="remindLater()">Remind me later</button></div>
+  </div>`;
+}
+function updateModalHtml() {
+  const u = state.update;
+  const modal = ui.updates.modal;
+  if (modal === 'checking') {
+    return `<div class="update-backdrop" role="presentation"><div class="update-modal" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle" data-update-modal="checking">
+      <div class="update-modal-head"><span class="update-spinner"></span><div><h2 id="updateModalTitle">Checking for updates</h2><p class="muted">Contacting the release channel… (simulated, no network request is made)</p></div></div>
+      <div class="update-note">The static demo simulates a release check using local demo state. In production this step requests the latest GitHub commit metadata and compares it with the installed commit.</div>
+      <div class="update-modal-actions"><button class="btn secondary" onclick="closeUpdateModal()">Cancel</button></div>
+    </div></div>`;
+  }
+  if (modal === 'uptodate') {
+    return `<div class="update-backdrop" onclick="closeUpdateModal()"><div class="update-modal" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle" data-update-modal="uptodate" onclick="event.stopPropagation()">
+      <div class="update-modal-head"><span class="update-icon green">✓</span><div><h2 id="updateModalTitle">You're up to date</h2><p class="muted">School CRM v${esc(u.installedVersion)} is the latest version</p></div><button class="update-x" onclick="closeUpdateModal()" aria-label="Close">×</button></div>
+      <div class="update-version-compare"><div><span>Installed</span><strong>v${esc(u.installedVersion)}</strong></div><span class="update-arrow">→</span><div><span>Latest</span><strong>v${esc(u.latestVersion)}</strong></div></div>
+      <div class="update-note">${u.checkedAt ? 'Last checked ' + esc(dateTimeNice(u.checkedAt)) + '. ' : ''}New releases will appear here and in the sidebar when they become available.</div>
+      <div class="update-modal-actions"><button class="btn" onclick="closeUpdateModal()">Close</button></div>
+    </div></div>`;
+  }
+  if (modal === 'available') {
+    return `<div class="update-backdrop" onclick="closeUpdateModal()"><div class="update-modal" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle" data-update-modal="available" onclick="event.stopPropagation()">
+      <div class="update-modal-head"><span class="update-icon amber">⬆️</span><div><h2 id="updateModalTitle">Update available</h2><p class="muted">School CRM v${esc(u.latestVersion)} is ready to install</p></div><button class="update-x" onclick="closeUpdateModal()" aria-label="Close">×</button></div>
+      <div class="update-version-compare"><div><span>Installed</span><strong>v${esc(u.installedVersion)}</strong></div><span class="update-arrow">→</span><div><span>Latest</span><strong>v${esc(u.latestVersion)}</strong></div></div>
+      <h3 class="update-subtitle">What's new in v${esc(u.latestVersion)}</h3>
+      <ul class="update-notes">${UPDATE_RELEASE_NOTES.map(note => `<li>${esc(note)}</li>`).join('')}</ul>
+      <div class="update-note">This update asks you to confirm before starting. In the static demo, installation is simulated and no files or network requests are touched. Your demo data stays intact.</div>
+      <div class="update-modal-actions"><button class="btn success" id="updateModalInstallBtn" onclick="startUpdate()">Update now</button><button class="btn secondary" onclick="remindLater()">Remind me later</button></div>
+    </div></div>`;
+  }
+  if (modal === 'progress') {
+    const progress = Math.max(0, Math.min(100, Math.round(ui.updates.progress || 0)));
+    const stepIndex = updateStepIndex(progress);
+    const steps = UPDATE_STEPS.map((step, index) => {
+      const stateClass = index < stepIndex || progress >= 100 ? 'done' : index === stepIndex ? 'active' : '';
+      const mark = stateClass === 'done' ? '✓' : stateClass === 'active' ? '•' : (index + 1);
+      return `<li class="${stateClass}"><span class="update-step-dot">${mark}</span><span><strong>${esc(step.label)}</strong><span class="muted"> — ${esc(step.detail)}</span></span></li>`;
+    }).join('');
+    return `<div class="update-backdrop" role="presentation"><div class="update-modal" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle" data-update-modal="progress">
+      <div class="update-modal-head"><span class="update-spinner"></span><div><h2 id="updateModalTitle">Updating School CRM</h2><p class="muted">v${esc(u.installedVersion)} → v${esc(u.latestVersion)} · simulated install</p></div></div>
+      <div class="update-progress-top"><span>${esc(UPDATE_STEPS[stepIndex].label)}…</span><strong id="updateProgressValue">${progress}%</strong></div>
+      <div class="update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><div class="update-progress-fill" style="width:${progress}%"></div></div>
+      <ul class="update-steps">${steps}</ul>
+      <div class="update-note">This is a simulated update. Please keep this dialog open; it closes automatically when the health checks finish.</div>
+    </div></div>`;
+  }
+  if (modal === 'success') {
+    const latest = u.history && u.history[0];
+    const from = latest && latest.fromVersion ? latest.fromVersion : '1.0.0';
+    return `<div class="update-backdrop" onclick="closeUpdateModal()"><div class="update-modal" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle" data-update-modal="success" onclick="event.stopPropagation()">
+      <div class="update-modal-head"><span class="update-icon green">✓</span><div><h2 id="updateModalTitle">Update complete</h2><p class="muted">School CRM is now running v${esc(u.installedVersion)}</p></div><button class="update-x" onclick="closeUpdateModal()" aria-label="Close">×</button></div>
+      <div class="update-version-compare"><div><span>Previous</span><strong>v${esc(from)}</strong></div><span class="update-arrow">→</span><div><span>Now running</span><strong>v${esc(u.installedVersion)}</strong></div></div>
+      <div class="update-success"><strong>All checks passed.</strong> The simulated update applied cleanly, your demo data is intact and an entry has been added to the audit trail.</div>
+      <div class="update-note">In production, the update center downloads the signed release package, backs up the current installation and applies database migrations safely.</div>
+      <div class="update-modal-actions"><button class="btn success" onclick="closeUpdateModal()">Done</button><button class="btn secondary" onclick="viewUpdateAudit()">View audit trail</button></div>
+    </div></div>`;
+  }
+  return '';
+}
+function renderUpdatesPage() {
+  if (state.role !== 'Admin') return notice('Only administrators can manage system updates.');
+  const u = state.update;
+  const available = updateAvailable();
+  const checking = ui.updates.checking;
+  const history = Array.isArray(u.history) ? u.history : [];
+  const historyRows = history.length
+    ? history.map(entry => `<tr><td><strong>v${esc(entry.version)}</strong>${entry.version === u.installedVersion ? ' ' + badge('Current', 'green') : ''}</td><td>${esc(entry.fromVersion || '—')}</td><td>${esc(dateTimeNice(entry.installedAt))}</td><td>${esc(entry.user || 'Admin')}</td><td class="muted">${esc(entry.note || '')}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty">No updates applied yet.</td></tr>';
+  const checkBtn = `<button class="btn secondary small no-print" id="checkUpdatesBtn" onclick="checkForUpdates()"${checking ? ' disabled' : ''}>${checking ? '⏳ Checking…' : '🔄 Check for updates'}</button>`;
+  return `${pageHead('System Updates', 'Preview of the upcoming one-click update center — simulated locally for this static demo.', checkBtn)}
+    ${notice('This static preview simulates the update centre. Version checks and installation use mock state stored in your browser — no GitHub requests are made and no files are changed. The production updater tracks GitHub commit SHAs; the demo uses mock version numbers instead.')}
+    <div class="stats-grid">
+      ${statCard('Installed version', `v${esc(u.installedVersion)}`, 'Stable release channel', 'blue')}
+      ${statCard('Latest release', `v${esc(u.latestVersion)}`, esc(u.releaseName || 'Latest stable'), available ? 'amber' : 'green')}
+      ${statCard('Update status', available ? 'Update available' : 'Up to date', available ? 'Ready to install' : 'You are on the latest release', available ? 'amber' : 'green')}
+      ${statCard('Last checked', u.checkedAt ? esc(dateTimeNice(u.checkedAt)) : 'Not yet', u.checkedAt ? 'Release check completed' : 'Click “Check for updates”', 'purple')}
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>Version details</h2>${badge(available ? 'Update available' : 'Up to date', available ? 'amber' : 'green')}</div>
+        <div class="table-wrap"><table><tbody>
+          <tr><th>Installed version</th><td><strong id="updateInstalledVersion">v${esc(u.installedVersion)}</strong></td></tr>
+          <tr><th>Latest version</th><td><strong id="updateLatestVersion">v${esc(u.latestVersion)}</strong>${u.releaseName ? ' · ' + esc(u.releaseName) : ''}</td></tr>
+          <tr><th>Release tag</th><td><code>${esc(u.releaseTag || '—')}</code></td></tr>
+          <tr><th>Published</th><td>${esc(dateNice(u.publishedAt))}</td></tr>
+          <tr><th>Channel</th><td>${badge('Stable', 'teal')} · PHP 8.2+ · MySQL 8.0+</td></tr>
+          <tr><th>Last checked</th><td>${u.checkedAt ? esc(dateTimeNice(u.checkedAt)) : 'Not checked yet'}</td></tr>
+          <tr><th>Demo mode</th><td>${badge('Simulated', 'purple')} · no network requests</td></tr>
+        </tbody></table></div>
+        <div class="actions" style="margin-top:12px">
+          ${available ? `<button class="btn success" id="updateInstallBtn" onclick="openUpdateModal()">⬆ Install v${esc(u.latestVersion)}</button>` : ''}
+          <button class="btn secondary" onclick="checkForUpdates()"${checking ? ' disabled' : ''}>${checking ? 'Checking…' : 'Check for updates'}</button>
+        </div>
+        <div class="hint" style="margin-top:8px">Installing simulates downloading, backup, file replacement and health checks, then records an audit entry.</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>What's new in v${esc(u.latestVersion)}</h2>${badge(u.releaseTag || 'Release', 'blue')}</div>
+        <ul class="update-notes">${UPDATE_RELEASE_NOTES.map(note => `<li>${esc(note)}</li>`).join('')}</ul>
+        <div class="update-callout"><strong>Preview of the real update feature.</strong> In the production PHP app this centre tracks the latest GitHub commit (SHA), shows release notes and applies updates with a verified backup and rollback path. Here the version numbers are mock values and everything is local and reversible via <em>Reset Demo</em>.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Update history <span class="count">${history.length}</span></h2><span class="muted">Stored in demo state</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Version</th><th>Previous</th><th>Installed</th><th>By</th><th>Note</th></tr></thead><tbody>${historyRows}</tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>How updates work</h2>
+      <ol class="checklist">
+        <li><strong>Check:</strong> compare the installed version with the latest stable release (simulated locally in this demo; the production updater tracks GitHub commit SHAs).</li>
+        <li><strong>Review:</strong> confirm the version jump and read the release notes before installing.</li>
+        <li><strong>Install:</strong> download, verify, back up, apply files and run migrations with progress feedback.</li>
+        <li><strong>Verify:</strong> health checks run and the result is written to the audit trail; demo data is preserved.</li>
+      </ol>
+      <div class="hint" style="margin-top:8px">This module only changes demo state; the real updater is a separate production feature.</div>
+    </div>`;
+}
+
 /* ---------- navigation & rendering ---------- */
 const NAV = [
   { group: 'Overview', items: [
@@ -1585,6 +2333,7 @@ const NAV = [
     { id: 'attendance', label: 'Attendance', icon: '🗓️' },
     { id: 'exams', label: 'Exams & Results', icon: '📝', roles: ['Admin', 'Teacher'] },
     { id: 'results', label: 'My Results', icon: '🏅', roles: ['Student', 'Parent'] },
+    { id: 'report-cards', label: 'Report Cards', icon: '🧾' },
     { id: 'fees', label: 'Fees & Payments', icon: '💳', roles: ['Admin', 'Student', 'Parent'] },
     { id: 'events', label: 'Events & Calendar', icon: '📅' }
   ]},
@@ -1603,6 +2352,7 @@ const NAV = [
     { id: 'reports', label: 'Reports & Analytics', icon: '📈' },
     { id: 'audit', label: 'Audit Trail', icon: '🧾', roles: ['Admin'] },
     { id: 'backup', label: 'Backup & Restore', icon: '💾', roles: ['Admin'] },
+    { id: 'system-updates', label: 'System Updates', icon: '🔄', roles: ['Admin'], count: updateBadgeCount },
     { id: 'settings', label: 'Settings', icon: '⚙️', roles: ['Admin'] }
   ]},
   { group: 'About', items: [
@@ -1610,9 +2360,11 @@ const NAV = [
     { id: 'deploy', label: 'Host for Your School', icon: '🚀' }
   ]}
 ];
+const TAB_ALIASES = { 'report-card': 'report-cards', reportcard: 'report-cards', report_cards: 'report-cards', 'reports-cards': 'report-cards', updates: 'system-updates', update: 'system-updates', 'system-update': 'system-updates', 'software-updates': 'system-updates' };
+function canonicalTab(tab) { return TAB_ALIASES[tab] || tab; }
 function navItems() { return NAV.flatMap(g => g.items); }
 function itemAllowed(item) { return !item.roles || item.roles.includes(state.role); }
-function findNavItem(tab) { return navItems().find(i => i.id === tab); }
+function findNavItem(tab) { const id = canonicalTab(tab); return navItems().find(i => i.id === id); }
 function navLabel(item) {
   if (!item) return '';
   if (item.id === 'attendance' && (state.role === 'Student' || state.role === 'Parent')) return 'My Attendance';
@@ -1633,6 +2385,7 @@ function renderNav() {
   }).join('');
 }
 function go(tab) {
+  tab = canonicalTab(tab);
   const item = findNavItem(tab);
   if (!item || !itemAllowed(item)) { toast('That module is not available for your role.'); return; }
   state.tab = tab; save(); closeSidebar(); render(); window.scrollTo(0, 0);
@@ -1643,6 +2396,8 @@ function setRole(role) {
   Object.keys(editState).forEach(k => delete editState[k]);
   ui.attendance = { className: '', section: '', date: todayISO() };
   ui.exams.examId = null; ui.tickets.ticketId = null; ui.surveys.takeId = null; ui.fees.editFeeId = null;
+  ui.reportCards = { studentId: null, year: '', term: '', termSet: false };
+  cancelUpdateSimulation();
   const item = findNavItem(state.tab);
   if (!item || !itemAllowed(item)) state.tab = 'dashboard';
   save(); render(); toast('Viewing as ' + role);
@@ -1669,6 +2424,7 @@ function renderPage(tab) {
     case 'attendance': return renderAttendancePage();
     case 'exams': return renderExamsPage();
     case 'results': return renderResultsPage();
+    case 'report-cards': return renderReportCardsPage();
     case 'fees': return renderFeesPage();
     case 'events': return renderResource('events');
     case 'surveys': return renderSurveysPage();
@@ -1683,6 +2439,7 @@ function renderPage(tab) {
     case 'reports': return renderReportsPage();
     case 'audit': return renderAuditPage();
     case 'backup': return renderBackupPage();
+    case 'system-updates': return renderUpdatesPage();
     case 'settings': return renderSettingsPage();
     case 'profile': return renderProfilePage();
     case 'screenshots': return renderScreenshotsPage();
@@ -1691,6 +2448,7 @@ function renderPage(tab) {
   }
 }
 function render() {
+  state.tab = canonicalTab(state.tab);
   const allowed = navItems().filter(itemAllowed).map(i => i.id);
   if (!allowed.includes(state.tab)) state.tab = 'dashboard';
   renderNav();
@@ -1707,6 +2465,13 @@ function render() {
     rs.innerHTML = ROLES.map(r => `<option value="${r}"${r === state.role ? ' selected' : ''}>${r}</option>`).join('');
     rs.value = state.role;
   }
+  renderUpdateLayer();
+  maybeAutoShowUpdatePrompt();
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSidebar(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeSidebar();
+  if (ui.updates.modal) closeUpdateModal();
+  else if (ui.updates.prompt) dismissUpdatePrompt();
+});
 render();

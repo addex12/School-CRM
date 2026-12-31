@@ -190,6 +190,8 @@ Useful flags:
 4. Confirm secrets are not public: open `https://schoolcrm.eleganceict.com/.env` — it must return **403 Forbidden** (or 404).
 5. Create a small class/section/subject and test adding a student or teacher.
 6. In **Admin → Backup**, create a backup and try downloading it; backups are served through an authenticated admin endpoint, not a public folder.
+7. Open **Students → Report Cards**, choose a student and confirm charts, analysis, **Print / Save PDF** and **Download CSV** work. Sign in as a student/parent/teacher in another browser (or window) and confirm they see **Report Card** in the portal nav scoped to their own/linked/assigned students.
+8. Open **Settings → System Updates** and click **Check now**. A configured repository should report the latest commit and offer **Update now** when it differs; the admin popup appears on other admin pages when an update is available.
 
 ---
 
@@ -209,7 +211,59 @@ If you ever need to re-run the web installer, remove `.install.lock` and `.env`
 
 ---
 
-## 8. Updating an existing installation
+## 8. Updating the site from GitHub (automatic notifications)
+
+Starting with this release, School CRM can check your GitHub repository for new
+commits and update itself from the admin area:
+
+1. **Automatic check:** On admin pages, the site asks GitHub for the latest commit
+   on `UPDATE_BRANCH` (default `develop`) and caches the result for
+   `UPDATE_CHECK_INTERVAL` seconds (default 30 minutes).
+2. **Popup prompt:** When GitHub has a newer commit, admins see an update popup
+   once per browser session. It offers **Update now**, **Details**, and
+   **Remind me later**; a red dot also appears on **Settings → System Updates**.
+3. **Review or apply:** Open **Settings → System Updates** to compare installed vs.
+   latest commit, view the commit message, click **Check now**, and click
+   **Update now**. Only admins can see or trigger updates.
+4. **What the update does:**
+   - downloads the exact latest commit archive over HTTPS from GitHub;
+   - records a rollback archive under `logs/updates/backups/` for every file
+     that will be replaced or removed;
+   - copies changed files and removes files that were deleted from the repository;
+   - applies all idempotent SQL files in `database/migrations/` plus the seed file;
+   - writes `includes/build-info.txt` and `includes/build-manifest.txt` so the next
+     update knows what is installed;
+   - **never overwrites** `.env`, `.install.lock`, `uploads/`, `backups/`, or `logs/`.
+   - If a file copy or migration fails, changed files are rolled back automatically.
+5. **Requirements:** PHP cURL and Zip extensions (the installer checks both) and a
+   writable application root plus `logs/`. Your site must be able to reach
+   `api.github.com` and `codeload.github.com` over HTTPS.
+6. **Repository settings (optional, in `.env`):**
+   ```ini
+   UPDATE_REPO=addex12/School-CRM
+   UPDATE_BRANCH=develop
+   UPDATE_CHECK_INTERVAL=1800
+   # Only for a private repository:
+   # GITHUB_TOKEN=github_pat_xxxxxxxxxxxxx
+   ```
+   Public repositories need no token. You can change the repository/branch to
+   your own fork. Unauthenticated GitHub API checks are limited to 60 per hour;
+   the cache keeps normal usage well below that.
+
+> **Upgrading a site installed before the auto-updater existed**
+>
+> A site uploaded from an older bundle does not contain the updater or report
+> card code yet. Upload the latest release bundle once (extract over the existing
+> folder, keeping `.env`, `uploads/`, `backups/` and `logs/`), then sign in and
+> open **Settings → System Updates**; from that point future commits are handled
+> by the popup/one-click updater. New release bundles include
+> `includes/build-info.txt` and `includes/build-manifest.txt`, so the installed
+> version is tracked immediately. If you installed from a raw GitHub ZIP without
+> those files, the first update records them.
+
+### Manual update (fallback)
+
+If you prefer not to let the app update itself:
 
 1. Back up the database and files (Admin → Backup, or your hosting backup tool).
 2. Upload/replace application files **except** `.env`, `uploads/`, `backups/`, and `logs/`.
@@ -222,11 +276,16 @@ If you ever need to re-run the web installer, remove `.install.lock` and `.env`
    php scripts/setup.php --upgrade-only
    ```
 
-   **phpMyAdmin:** import `database/migrations/20270101_academic_crm_modules.sql`
-   and then `database/seeds/insert_common_classes.sql` into the database.
+   **phpMyAdmin:** import every new file in `database/migrations/` in filename
+   order, then `database/seeds/insert_common_classes.sql`.
 
 4. Visit the site and confirm the admin dashboard loads. Do not re-run the full
    installer against a live database.
+
+**Important for contributors:** the updater runs every file in
+`database/migrations/` on each update, so migrations must remain idempotent
+(`CREATE TABLE IF NOT EXISTS`, conditional `ALTER`, `INSERT IGNORE`). Put new
+schema changes in a new migration file instead of changing `db.sql` alone.
 
 ---
 
@@ -286,6 +345,10 @@ and route unknown paths to `index.php` as needed. Use `try_files $uri $uri/ /ind
 | Browser shows `dnsNotFound` / `DNS_PROBE_FINISHED_NXDOMAIN` | The DNS record is not visible to your network yet. Confirm the `A`/CNAME record in Cloudflare or cPanel DNS, then flush your local DNS cache or switch to `1.1.1.1`/`8.8.8.8`. Test with `dig +short your-subdomain @1.1.1.1` from another network. |
 | Installer works but `/login.php` says database access denied | Setup has not been completed yet: open `/install.php` and enter the database details. (After the latest bundle, unconfigured sites redirect there automatically.) |
 | Backup or restore fails | Backup/restore uses the `mysqldump` and `mysql` command-line tools. Most cPanel hosts include them; if your host disables `exec()` or those binaries, enable them with your host or use cPanel/phpMyAdmin backups instead. |
+| No update popup appears | Confirm the site can reach `api.github.com` over HTTPS (cURL enabled), then open **Settings → System Updates → Check now**. The check is cached for 30 minutes; adjust `UPDATE_CHECK_INTERVAL` in `.env`. If your installed version is unknown, the first sync records it. |
+| Update says **GitHub API rate limit reached** | Wait for the rate limit window to reset, raise `UPDATE_CHECK_INTERVAL`, or add a `GITHUB_TOKEN` to `.env`. |
+| Update failed and files were rolled back | Check the error displayed on **System Updates** and the update history; the previous files were restored from `logs/updates/backups/`. Common causes: read-only app files, missing cURL/Zip, a database migration error, or a network interruption. |
+| Update downloaded but a migration failed | Check `database/migrations/` and apply the failing SQL manually; database migrations are idempotent, so re-running after a fix is safe. If needed, restore a database backup before retrying. |
 
 ---
 
@@ -309,8 +372,9 @@ php scripts/setup.php --upgrade-only
 # Create/reset an administrator (reads .env)
 php scripts/create_admin.php admin admin@example.com 'StrongPassword123'
 
-# Offline installer checks (local/CI)
+# Offline engine checks (local/CI)
 php tests/setup_engine_test.php
+php tests/update_engine_test.php
 ```
 
 The public interactive preview remains at

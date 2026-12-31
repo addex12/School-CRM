@@ -149,7 +149,7 @@ if ($selectedExam) {
 <main class="school-main" style="margin:0 auto">
 <?php if (isset($_SESSION['success'])): ?><div class="school-alert success"><?= schoolEsc($_SESSION['success']); unset($_SESSION['success']); ?></div><?php endif; ?>
 <?php if (isset($_SESSION['error'])): ?><div class="school-alert error"><?= schoolEsc($_SESSION['error']); unset($_SESSION['error']); ?></div><?php endif; ?>
-<div class="school-page-head"><div><h1><i class="fas fa-chalkboard-teacher"></i> Teaching Workspace</h1><p><?= $teacher ? 'Welcome, ' . schoolEsc($teacher['qualification'] ?: 'Teacher') . ' — mark attendance and enter marks for your assigned classes.' : 'No teacher profile is linked to your account.' ?></p></div></div>
+<div class="school-page-head"><div><h1><i class="fas fa-chalkboard-teacher"></i> Teaching Workspace</h1><p><?php if ($teacher): ?>Welcome, <?= htmlspecialchars((string)($teacher['qualification'] ?: 'Teacher'), ENT_QUOTES, 'UTF-8') ?> — mark attendance and enter marks for your assigned classes.<?php else: ?>No teacher profile is linked to your account.<?php endif; ?></p></div><div class="school-actions"><a class="school-btn secondary" href="report_card.php"><i class="fas fa-file-alt"></i> Report Cards</a></div></div>
 <?php if (!$teacher): ?>
     <section class="school-card"><div class="school-empty">No teacher profile is linked to your account. Please contact the school administrator.</div></section>
 <?php else: ?>
@@ -157,8 +157,8 @@ if ($selectedExam) {
     <h2>My Assigned Classes &amp; Subjects</h2>
     <?php if (!$assignments): ?><div class="school-empty">No classes/subjects are assigned to you yet. Ask an administrator to assign them on the Subjects page.</div><?php endif; ?>
     <?php if ($assignments): ?>
-    <div class="school-table-wrap"><table class="school-table"><thead><tr><th>Class</th><th>Subject</th><th>Code</th><th>Academic year</th></tr></thead><tbody>
-    <?php foreach ($assignments as $a): ?><tr><td><?= schoolEsc($a['class_name']) ?></td><td><strong><?= schoolEsc($a['subject_name']) ?></strong></td><td><?= schoolEsc($a['subject_code'] ?? '') ?></td><td><?= schoolEsc($a['academic_year']) ?></td></tr><?php endforeach; ?>
+    <div class="school-table-wrap"><table class="school-table"><thead><tr><th>Class</th><th>Subject</th><th>Code</th><th>Academic year</th><th>Actions</th></tr></thead><tbody>
+    <?php foreach ($assignments as $a): ?><tr><td><?= htmlspecialchars((string)($a['class_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td><td><strong><?= htmlspecialchars((string)($a['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></strong></td><td><?= htmlspecialchars((string)($a['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td><td><?= htmlspecialchars((string)($a['academic_year'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td><td><a class="school-btn secondary small" href="report_card.php?class_id=<?= (int)$a['class_id'] ?>"><i class="fas fa-file-alt"></i> Report Cards</a></td></tr><?php endforeach; ?>
     </tbody></table></div>
     <?php endif; ?>
 </section>

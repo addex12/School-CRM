@@ -35,6 +35,21 @@ rm -f "$TMP/.deepsource.toml" "$TMP/.gitignore" "$TMP/CONTRIBUTING.md" \
       "$TMP/.env" "$TMP/.install.lock" "$TMP/error.log" \
       "$TMP/pom.xml" "$TMP/php.ini"
 
+# Embed installed-version metadata so the built-in updater can compare against GitHub.
+COMMIT="$(git rev-parse "$REF")"
+COMMIT_DATE="$(git show -s --format=%cI "$REF")"
+COMMIT_SUBJECT="$(git show -s --format=%s "$REF" | tr '\n' ' ')"
+BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+mkdir -p "$TMP/includes"
+{
+  printf '%s\n' "$COMMIT"
+  printf '%s\n' "$COMMIT_DATE"
+  printf '%s\n' "$COMMIT_SUBJECT"
+  printf '%s\n' "$BUILT_AT"
+} > "$TMP/includes/build-info.txt"
+( cd "$TMP" && find . -type f ! -path './includes/build-info.txt' ! -path './includes/build-manifest.txt' -print \
+    | sed 's#^\./##' | LC_ALL=C sort > includes/build-manifest.txt )
+
 ( cd "$TMP" && zip -r -q "$OUT" . )
 
 echo "Release bundle created:"

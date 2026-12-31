@@ -22,6 +22,8 @@ dist/
 !.env.example
 .install.lock
 includes/config.php
+includes/build-info.txt
+includes/build-manifest.txt
 
 # Dependencies & caches
 vendor/

@@ -78,6 +78,17 @@ jobs:
             admin/add_ticket.php \
             admin/edit_student.php \
             admin/download_backup.php \
+            admin/updates.php \
+            admin/update_check.php \
+            admin/includes/update_notifier.php \
+            includes/update_engine.php \
+            includes/report_card_helpers.php \
+            includes/report_card_view.php \
+            admin/report_card.php \
+            user/report_card.php \
+            assets/css/report-card.css \
+            tests/update_engine_test.php \
+            tests/report_card_test.php \
             user/results.php \
             user/attendance.php \
             user/fees.php \
@@ -102,17 +113,23 @@ jobs:
           done
           for label in "Students" "Teachers" "Parents" "Classes & Sections" "Curriculums" \
                        "Subjects" "Attendance" "Exams & Results" "Fees & Payments" \
-                       "Events & Calendar" "Reports & Analytics" "Audit Trail"; do
+                       "Events & Calendar" "Reports & Analytics" "Audit Trail" \
+                       "Report Cards" "System Updates"; do
             grep -q "$label" demo/app.js || { echo "Demo module label missing: $label"; exit 1; }
           done
           grep -Fq 'RewriteRule ^(?:includes|database|scripts|backend|vendor|config|backups|logs' .htaccess
           grep -Fq '.install\.lock' .htaccess
+          grep -Fq 'build-info.txt' scripts/package_release.sh
+          grep -Fq 'build-manifest.txt' scripts/package_release.sh
+          grep -Fq 'UPDATE_REPO' .env.example
           bash -n scripts/package_release.sh
           test -x scripts/package_release.sh
 
-      - name: Run offline setup engine checks
+      - name: Run offline engine checks
         run: |
           php tests/setup_engine_test.php
+          php tests/update_engine_test.php
+          php tests/report_card_test.php
 
       - name: Test one-step installer against MySQL
         env:
@@ -155,4 +172,6 @@ jobs:
           grep -q 'Admin Dashboard' /tmp/ci-login.html
           curl -fsS -o /tmp/ci-install.html http://127.0.0.1:8099/install.php
           grep -q 'already installed' /tmp/ci-install.html
-          echo "Installer integration test passed."
+          curl -fsS -b /tmp/ci-cookies.txt -o /tmp/ci-report-card.html http://127.0.0.1:8099/admin/report_card.php
+          grep -q 'Student Report Cards' /tmp/ci-report-card.html
+          echo "Installer, report card and login integration test passed."

@@ -159,6 +159,7 @@ if (isset($_GET['export'])) {
     <div><h1><i class="fas fa-user-graduate"></i> Students</h1><p>Manage student accounts, class/section placement and imports.</p></div>
     <div class="school-actions">
         <a class="school-btn" href="add_users.php?role=student"><i class="fas fa-plus"></i> Add Student</a>
+        <a class="school-btn secondary" href="report_card.php"><i class="fas fa-file-alt"></i> Report Cards</a>
         <a class="school-btn secondary" href="download_template.php?type=students_assign"><i class="fas fa-download"></i> CSV Template</a>
         <a class="school-btn secondary" href="students.php?export=1<?= $filterClass ? '&class_id=' . $filterClass : '' ?><?= $filterSection ? '&section_id=' . $filterSection : '' ?><?= $search !== '' ? '&search=' . urlencode($search) : '' ?>"><i class="fas fa-file-csv"></i> Export CSV</a>
     </div>
@@ -203,6 +204,7 @@ if (isset($_GET['export'])) {
                         <td><span class="school-badge <?= strtolower((string)$s['status']) === 'active' ? 'green' : 'amber' ?>"><?= schoolEsc($s['status'] ?: 'active') ?></span></td>
                         <td><div class="school-actions">
                             <a class="school-btn secondary small" href="edit_student.php?id=<?= (int)$s['student_id'] ?>">Edit</a>
+                            <a class="school-btn secondary small" href="report_card.php?student_id=<?= (int)$s['student_id'] ?>"><i class="fas fa-file-alt"></i> Report Card</a>
                             <a class="school-btn danger small" href="students.php?delete_student=<?= (int)$s['student_id'] ?>" onclick="return confirm('Delete this student and their user account?');">Delete</a>
                         </div></td>
                     </tr>

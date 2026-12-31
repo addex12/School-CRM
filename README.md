@@ -111,6 +111,8 @@
 | **📝 Survey Builder & Analytics** | Drag-and-drop survey builder (`survey_builder.php`), role-targeted or public surveys, participation charts, and response exports (`CSV` / `JSON`). |
 | **🎫 Ticketing & Knowledge Base** | Helpdesk tickets for students, parents, and teachers with status tracking (`open`, `in_progress`, `on_hold`, `resolved`) and self-service KB. |
 | **📢 Communication Suite** | Internal messaging, role-targeted announcements, feedback management, and bulk email via **PHPMailer**. |
+| **📊 Student Report Cards & Progress Analytics** | Per-student report card with subject averages vs class average, exam progress trend, class rank, attendance summary, strengths/needs-attention insights, printable layout and CSV export for admins, teachers, students and parents. |
+| **🔄 Automatic GitHub Updates** | Admin update popup + System Updates page checks the configured GitHub branch, shows the latest commit, and applies one-click updates with automatic file backup/rollback, safe `.env`/uploads preservation and idempotent database migrations. |
 | **📊 ERP-Inspired Dashboards & Reports** | Real-time counters (students, teachers, parents, classes, subjects, attendance, fees, tickets, surveys), **Chart.js** visualizations and an academic/attendance/fee report overview. |
 | **🛡️ Security, Audit & Backups** | CSRF protection, prepared PDO queries, strict session cookies, security headers, activity/audit logs, and archive backup/restore. |
 | **🔌 Node.js / Express API** | Modular REST API backend (`backend/server.js`) for external integrations and AI extensions. |
@@ -196,7 +198,7 @@ School-CRM/
 │   ├── CODEOWNERS
 │   ├── PULL_REQUEST_TEMPLATE.md
 │   └── dependabot.yml
-├── admin/                    # Admin workspace: academics, users, surveys, tickets, logs, backups
+├── admin/                    # Admin workspace: academics, report cards, users, surveys, tickets, logs, backups, updates
 ├── api/                      # PHP AJAX & JSON endpoints
 ├── assets/                   # CSS, JS, and UI configuration
 ├── backend/                  # Node.js / Express REST API (server.js, db.js)
@@ -204,12 +206,12 @@ School-CRM/
 │   ├── migrations/           # Incremental SQL migrations (academic & CRM modules)
 │   └── seeds/                # Default academic structure seed
 ├── demo/                     # Full static interactive demo (index.html, app.js, styles.css)
-├── includes/                 # Shared auth, database, functions, school_helpers and setup_engine
+├── includes/                 # Shared auth, DB, functions, school_helpers, setup_engine, update_engine, report_card_helpers
 ├── PHPMailer/ & PhpSpreadsheet/
 ├── Screenshots/              # Production UI screenshots
 ├── scripts/                  # setup.php installer, create_admin.php, package_release.sh
-├── tests/                    # Offline installer/setup regression checks
-├── user/                     # Portals: teacher workspace, student/parent results, attendance & fees
+├── tests/                    # Offline installer/setup/update-engine regression checks
+├── user/                     # Portals: teacher workspace, student/parent report cards, results, attendance & fees
 ├── .env.example              # Documented environment template for hosting
 ├── DEPLOYMENT.md             # Step-by-step subdomain/cPanel hosting + hosting note
 ├── install.php               # One-time, self-locking web installer
@@ -256,9 +258,11 @@ School-CRM/
    ```bash
    cd backend && npm install && node server.js
    ```
-6. **Run the offline setup checks** after changes:
+6. **Run the offline checks** after changes:
    ```bash
    php tests/setup_engine_test.php
+   php tests/update_engine_test.php
+   php tests/report_card_test.php
    ```
 
 </details>

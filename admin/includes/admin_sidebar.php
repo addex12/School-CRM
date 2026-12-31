@@ -305,3 +305,4 @@ $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
     });
 })();
 </script>
+<?php include __DIR__ . '/update_notifier.php'; ?>
