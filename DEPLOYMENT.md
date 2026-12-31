@@ -42,6 +42,25 @@ No Composer install is needed on the server: the repository already contains the
 If your subdomain is created as an addon/alias, make sure DNS points to the same server
 (`A` record to the hosting IP) and that the subdomain document root is correct.
 
+> **Cloudflare DNS note (important when the root domain uses Cloudflare)**
+> If your domain's nameservers are Cloudflare (for example `braelyn.ns.cloudflare.com`
+> and `dale.ns.cloudflare.com`), creating the subdomain in cPanel does **not** publish
+> public DNS. Add the record in the Cloudflare dashboard as well:
+>
+> 1. **Cloudflare → your domain → DNS → Records → Add record**
+> 2. Type **A**, Name = the subdomain part only (`scrm`, `schoolcrm`, etc.),
+>    IPv4 = your hosting server IP. Or use a CNAME to the hosting hostname if your host provides one.
+> 3. **Proxy status:** *Proxied* (orange cloud) works and gives free HTTPS; set SSL/TLS mode to
+>    **Full (strict)** after AutoSSL is active on the origin, or **Full** if the origin has a
+>    self-signed/untrusted certificate. *DNS only* (grey cloud) requires valid AutoSSL on cPanel.
+> 4. Verify from any network with `dig +short scrm.eleganceict.com @1.1.1.1` or
+>    `nslookup scrm.eleganceict.com 1.1.1.1`. It should return the Cloudflare/hosting IP.
+>
+> A browser `dnsNotFound` / `DNS_PROBE_FINISHED_NXDOMAIN` error is usually a stale local DNS
+> cache even after the record is live. Flush DNS (Windows `ipconfig /flushdns`, macOS
+> `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`), clear Chrome's host cache at
+> `chrome://net-internals/#dns`, or switch the device/router DNS to `1.1.1.1` or `8.8.8.8`.
+
 ---
 
 ## 3. Create the database
@@ -264,6 +283,8 @@ and route unknown paths to `index.php` as needed. Use `try_files $uri $uri/ /ind
 | 403/500 right after upload | The server may not allow `Options -Indexes` or `mod_rewrite`; comment out `Options -Indexes` in `.htaccess` temporarily, or ask the host to enable `AllowOverride All`. |
 | Upload limit too small for the ZIP | Upload via SSH/git clone, or use the GitHub ZIP in a folder. The main size is `vendor/`. |
 | Login redirects to `localhost` | Set `BASE_URL` in `.env` and delete the cached browser session; check `.env` is readable by PHP. |
+| Browser shows `dnsNotFound` / `DNS_PROBE_FINISHED_NXDOMAIN` | The DNS record is not visible to your network yet. Confirm the `A`/CNAME record in Cloudflare or cPanel DNS, then flush your local DNS cache or switch to `1.1.1.1`/`8.8.8.8`. Test with `dig +short your-subdomain @1.1.1.1` from another network. |
+| Installer works but `/login.php` says database access denied | Setup has not been completed yet: open `/install.php` and enter the database details. (After the latest bundle, unconfigured sites redirect there automatically.) |
 | Backup or restore fails | Backup/restore uses the `mysqldump` and `mysql` command-line tools. Most cPanel hosts include them; if your host disables `exec()` or those binaries, enable them with your host or use cPanel/phpMyAdmin backups instead. |
 
 ---
