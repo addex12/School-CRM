@@ -19,7 +19,7 @@
         "phpmailer/phpmailer": "^7.5",
         "mpdf/mpdf": "^8.2",
         "vlucas/phpdotenv": "^5.5",
-        "phpoffice/phpspreadsheet": "^4.1",
+        "phpoffice/phpspreadsheet": "^5.10",
         "guzzlehttp/guzzle": "^7.5",
         "symfony/var-dumper": "^6.3",
         "monolog/monolog": "^3.4",
