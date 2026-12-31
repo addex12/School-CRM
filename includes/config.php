@@ -2,16 +2,36 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+require_once __DIR__ . '/../vendor/autoload.php'; // Include Composer autoloader
+
+// Load optional .env (server/hosting environment variables take precedence).
+$dotenvFile = __DIR__ . '/../.env';
+if (is_file($dotenvFile) && class_exists(\Dotenv\Dotenv::class)) {
+    try {
+        \Dotenv\Dotenv::createUnsafeImmutable(dirname($dotenvFile))->safeLoad();
+    } catch (Throwable $e) {
+        error_log('Unable to load .env: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+    }
+}
+
 $appDebug = getenv('APP_DEBUG') === '1';
 error_reporting(E_ALL);
 ini_set('display_errors', $appDebug ? '1' : '0');
 ini_set('log_errors', '1');
-require_once __DIR__ . '/../vendor/autoload.php'; // Include Composer autoloader
 require_once __DIR__ . '/db.php'; // Ensure the correct path to the db.php file
 require_once __DIR__ . '/functions.php'; // Ensure the correct path to the functions.php file
 
-// Base configuration (override with environment variables in deployments)
-define('BASE_URL', getenv('BASE_URL') ?: 'http://crm.flipperschool.com/');
+// Base configuration. Set BASE_URL in .env for subfolder installs/proxies;
+// otherwise derive it from the current host so subdomains work out of the box.
+$configuredBaseUrl = getenv('BASE_URL');
+if (!$configuredBaseUrl) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $requestHost = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $configuredBaseUrl = ($isHttps ? 'https' : 'http') . '://' . $requestHost . '/';
+}
+define('BASE_URL', rtrim($configuredBaseUrl, '/'));
 define('UPLOAD_DIR', getenv('UPLOAD_DIR') ?: (__DIR__ . '/../uploads'));
 
 // Database configuration (override with environment variables in deployments)

@@ -58,6 +58,7 @@
   <a href="#-screenshots-gallery">Screenshots</a> •
   <a href="#-architecture">Architecture</a> •
   <a href="#-installation--hosting">Installation & Hosting</a> •
+  <a href="DEPLOYMENT.md">Subdomain Hosting Guide</a> •
   <a href="#-managed-hosting--commercial-services">Commercial Support</a> •
   <a href="#-contributing">Contributing</a>
 </p>
@@ -91,7 +92,7 @@
 | Environment | Access Link | What's Included |
 | --- | --- | --- |
 | **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Full static simulator with **Admin / Teacher / Student / Parent** role portals: dashboards, students, teachers, parents, classes & sections, curriculums, subjects, attendance, exams & results, fees & payments, events/calendar, surveys, messages, announcements, bulk email, tickets/KB, feedback, reports, users/roles, audit/backup and settings. |
-| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | Complete MySQL persistence (`db.sql` + `database/migrations`), teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
+| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | One-page web installer + CLI setup (`.env`), complete MySQL persistence (`db.sql` + `database/migrations`), teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
 
 ---
 
@@ -203,11 +204,15 @@ School-CRM/
 │   ├── migrations/           # Incremental SQL migrations (academic & CRM modules)
 │   └── seeds/                # Default academic structure seed
 ├── demo/                     # Full static interactive demo (index.html, app.js, styles.css)
-├── includes/                 # Shared auth, database, functions and school_helpers
+├── includes/                 # Shared auth, database, functions, school_helpers and setup_engine
 ├── PHPMailer/ & PhpSpreadsheet/
 ├── Screenshots/              # Production UI screenshots
-├── scripts/                  # CLI utilities (create_admin.php bootstrap)
+├── scripts/                  # setup.php installer, create_admin.php, package_release.sh
+├── tests/                    # Offline installer/setup regression checks
 ├── user/                     # Portals: teacher workspace, student/parent results, attendance & fees
+├── .env.example              # Documented environment template for hosting
+├── DEPLOYMENT.md             # Step-by-step subdomain/cPanel hosting + hosting note
+├── install.php               # One-time, self-locking web installer
 ├── composer.json             # PHP 8.2+ dependencies
 ├── db.sql                    # Initial MySQL / MariaDB schema (including academic tables)
 └── LICENSE                   # Apache License 2.0
@@ -222,39 +227,38 @@ School-CRM/
 <details open>
 <summary><b>💻 Local Development Setup (PHP 8.2+ & MySQL)</b></summary>
 
-1. **Clone & install PHP dependencies:**
+1. **Clone the repository** (Composer dependencies are already bundled in `vendor/`; run `composer install` only if you remove it):
    ```bash
    git clone https://github.com/addex12/School-CRM.git
    cd School-CRM
-   composer install
    ```
-2. **Import the database:**
-   Create a MySQL/MariaDB database and import [`db.sql`](db.sql) via phpMyAdmin or CLI:
+2. **Create an empty database** in MySQL/MariaDB:
    ```bash
+   mysql -u root -p -e "CREATE DATABASE school_crm CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+   ```
+3. **Run the one-step setup** (writes `.env`, imports `db.sql`, runs migrations/seed, creates your admin):
+   ```bash
+   php scripts/setup.php
+   ```
+   Prefer manual control? Copy `.env.example` to `.env`, fill in the DB details, import [`db.sql`](db.sql), and create the admin:
+   ```bash
+   cp .env.example .env
    mysql -u root -p school_crm < db.sql
-   ```
-3. **Upgrade an existing database (optional):**
-   ```bash
-   mysql -u root -p school_crm < database/migrations/20270101_academic_crm_modules.sql
-   mysql -u root -p school_crm < database/seeds/insert_common_classes.sql
-   ```
-4. **Configure database credentials:**
-   Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` environment variables (recommended), or update `includes/config.php`. Use `APP_DEBUG=1` only while debugging locally.
-5. **Create the first administrator account:**
-   `db.sql` ships with roles and academic defaults but no user accounts. Create an active admin from the command line (avoid committing the password):
-   ```bash
    php scripts/create_admin.php admin admin@yourschool.org 'ChooseAStrongPassword'
    ```
-   Sign in at `login.php` with that username, then add teachers, students and parents from the admin workspace. Re-running the script updates and re-activates an existing account.
-6. **Set writable directories & start local server:**
+   `APP_DEBUG=1` in `.env` is only for local debugging; keep it `0` in production.
+4. **Start the built-in server** (the installer creates `logs/`, `uploads/` and `backups/`):
    ```bash
-   mkdir -p backups logs uploads
-   chmod -R 755 backups logs uploads
    php -S localhost:8080
    ```
-7. *(Optional)* **Start the Node.js API:**
+   Open `http://localhost:8080/login.php` and sign in with your administrator account.
+5. *(Optional)* **Start the Node.js API:**
    ```bash
    cd backend && npm install && node server.js
+   ```
+6. **Run the offline setup checks** after changes:
+   ```bash
+   php tests/setup_engine_test.php
    ```
 
 </details>
@@ -262,10 +266,13 @@ School-CRM/
 <details>
 <summary><b>🌍 Subdomain Hosting Guide (e.g., <code>schoolcrm.eleganceict.com</code>)</b></summary>
 
-1. **DNS / cPanel Subdomain:** Create an `A` record (pointing to your hosting server IP) or add `schoolcrm.eleganceict.com` in cPanel/Plesk **Domains / Subdomains**, and enable free **Let's Encrypt SSL**.
-2. **Upload Clean Application Files:** Upload the repository contents (excluding `.git/`, local `*.log`, and `demo/` if not needed) into the subdomain's document root.
-3. **Database & Config:** Create a MySQL database + user, import `db.sql`, run `database/migrations/20270101_academic_crm_modules.sql` and the seed if upgrading, and set DB credentials via environment variables or `includes/config.php`.
-4. **Permissions:** Ensure `backups/`, `logs/`, and `uploads/` are writable (`755` or `775`) and keep `includes/config.php` out of public git commits.
+Full walkthrough, troubleshooting and security checklist: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+
+1. **Create the subdomain & SSL:** Add `schoolcrm.eleganceict.com` in cPanel and enable AutoSSL/Let's Encrypt. Note its document root.
+2. **Create an empty MySQL database + user** in cPanel and grant ALL PRIVILEGES. Note the full `CPUSER_...` names.
+3. **Upload the app** into the subdomain document root. Easiest: run `bash scripts/package_release.sh` locally, then upload/extract `dist/school-crm-*.zip` in cPanel File Manager. (SSH option: `git clone` into the document root.)
+4. **Open `https://schoolcrm.eleganceict.com/install.php`** and enter the database + admin details. The installer imports the schema, creates the admin, writes `.env`, applies migrations/seed and locks itself. Terminal alternative: `php scripts/setup.php`.
+5. **Sign in at `/login.php`** and verify `/.env` returns 403. Keep `.env` private, set `APP_DEBUG=0`, and use strong passwords. Updates: `php scripts/setup.php --upgrade-only`.
 
 </details>
 
@@ -279,7 +286,7 @@ School-CRM/
 </details>
 
 > [!WARNING]
-> **Security Reminder:** Never commit `includes/config.php` with real production database passwords, raw `error.log` files, or database backup archives (`backups/`) to a public GitHub repository. Use `.gitignore` to keep runtime files strictly on your server.
+> **Security Reminder:** Never commit `.env` (or `includes/config.php` with real production database passwords), raw `error.log` files, or database backup archives (`backups/`) to a public GitHub repository. Use `.gitignore` to keep runtime files strictly on your server. The bundled `.htaccess` blocks `.env`, `backups/`, `logs/`, `includes/`, `database/`, `scripts/` and `vendor/` from direct web access — keep it deployed.
 
 ---
 
@@ -301,7 +308,7 @@ Looking to deploy **School CRM** for your school, college, or academy without ma
 <details>
 <summary><b>Topics & Keywords Covered (Click to expand)</b></summary>
 
-`School CRM` · `School Management System PHP MySQL` · `Open Source Student Parent Teacher Portal` · `School Survey Builder PHP` · `Education Helpdesk Ticketing System` · `School Feedback Management` · `Chart.js Education Analytics` · `ERPNext Inspired School Dashboard` · `Bulk Email PHPMailer School` · `School Knowledge Base` · `Classes and Curriculum Management` · `Ethiopia School Software` · `eleganceict` · `School Attendance PHP` · `Exam Results Management` · `School Fee Management` · `Teacher Workspace` · `Parent Portal`
+`School CRM` · `School Management System PHP MySQL` · `School CRM Subdomain Hosting` · `Open Source Student Parent Teacher Portal` · `School Survey Builder PHP` · `Education Helpdesk Ticketing System` · `School Feedback Management` · `Chart.js Education Analytics` · `ERPNext Inspired School Dashboard` · `Bulk Email PHPMailer School` · `School Knowledge Base` · `Classes and Curriculum Management` · `Ethiopia School Software` · `eleganceict` · `School Attendance PHP` · `Exam Results Management` · `School Fee Management` · `Teacher Workspace` · `Parent Portal`
 
 </details>
 
