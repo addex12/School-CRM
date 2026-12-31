@@ -129,11 +129,16 @@ jobs:
         run: |
           set -euo pipefail
           # Before setup, /login.php should redirect to the one-time installer.
-          php -S 127.0.0.1:8099 -t . > /tmp/php-ci-pre.log 2>&1 &
+          # Clear DB_* here so the server looks unconfigured even though this
+          # step exports database credentials for the installer test below.
+          env -u DB_HOST -u DB_PORT -u DB_NAME -u DB_USER -u DB_PASS -u APP_DEBUG -u APP_ENV -u BASE_URL \
+            php -S 127.0.0.1:8099 -t . > /tmp/php-ci-pre.log 2>&1 &
           PRE_PID=$!
           sleep 1
           curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://127.0.0.1:8099/login.php > /tmp/preinstall.txt
           kill "$PRE_PID" 2>/dev/null || true
+          wait "$PRE_PID" 2>/dev/null || true
+          cat /tmp/preinstall.txt
           grep -q '302 http://127.0.0.1:8099/install.php' /tmp/preinstall.txt
           php scripts/setup.php --no-interaction
           test -s .env
