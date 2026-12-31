@@ -1,8 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/db.php';
-
-global $pdo;
+require_once __DIR__ . '/../includes/config.php';
 
 // Validate and retrieve ticket ID
 $ticket_id = $_GET['id'] ?? null;
@@ -19,6 +17,15 @@ $ticket = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$ticket) {
     header('Location: contact.php?error=Ticket not found.');
     exit;
+}
+if ((int)$ticket['user_id'] !== (int)$_SESSION['user_id'] && (int)($_SESSION['role_id'] ?? 0) !== 1) {
+    header('Location: contact.php?error=Access denied.');
+    exit;
+}
+// Mark admin/staff replies as seen by the ticket owner.
+if ((int)$ticket['user_id'] === (int)$_SESSION['user_id']) {
+    $mark = $pdo->prepare('UPDATE ticket_replies SET is_read_by_user = 1 WHERE ticket_id = :ticket_id AND user_id != :uid');
+    $mark->execute([':ticket_id' => $ticket_id, ':uid' => $_SESSION['user_id']]);
 }
 
 // Fetch replies

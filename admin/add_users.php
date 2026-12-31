@@ -42,6 +42,7 @@ $pdo = ensurePdoConnection($pdo);
 
 // Get roles with IDs (fix: fetch as associative array)
 $roles = $pdo->query("SELECT id, role_name FROM roles ORDER BY role_name")->fetchAll(PDO::FETCH_ASSOC);
+$preselectRole = strtolower(trim($_GET['role'] ?? ''));
 
 // For AJAX polling progress
 if (isset($_GET['bulk_progress'])) {
@@ -447,7 +448,7 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
                                 <label>User Role</label>
                                 <select name="role_id" required>
                                     <?php foreach ($roles as $role): ?>
-                                        <option value="<?= $role['id'] ?>">
+                                        <option value="<?= $role['id'] ?>"<?= ($preselectRole !== '' && strtolower($role['role_name']) === $preselectRole) ? ' selected' : '' ?>>
                                             <?= htmlspecialchars(ucfirst($role['role_name'])) ?>
                                         </option>
                                     <?php endforeach; ?>

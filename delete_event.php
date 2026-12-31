@@ -10,6 +10,7 @@
 
 session_start();
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/auth.php';
 
 header('Content-Type: application/json');
 
@@ -22,8 +23,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        $stmt = $pdo->prepare("DELETE FROM events WHERE id = ? AND user_id = ?");
-        $stmt->execute([$data['id'], $_SESSION['user_id']]);
+        if ((int)($_SESSION['role_id'] ?? 0) === 1) {
+            $stmt = $pdo->prepare("DELETE FROM events WHERE id = ?");
+            $stmt->execute([$data['id']]);
+        } else {
+            $stmt = $pdo->prepare("DELETE FROM events WHERE id = ? AND user_id = ?");
+            $stmt->execute([$data['id'], $_SESSION['user_id']]);
+        }
         echo json_encode(['success' => true]);
     } catch (Exception $e) {
         error_log("Error deleting event: " . $e->getMessage());

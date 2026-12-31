@@ -73,13 +73,13 @@
 ---
 
 > [!NOTE]
-> **Live Interactive Browser Preview:** Try **School CRM** instantly without installing PHP or MySQL! Launch the **[Interactive Live Demo on GitHub Pages](https://addex12.github.io/School-CRM/)** (`demo/index.html`) to switch between **Admin**, **Teacher**, **Student**, and **Parent** views, create surveys, manage support tickets, and export user CSVs right in your browser.
+> **Live Interactive Browser Preview:** Try **School CRM** instantly without installing PHP or MySQL! Launch the **[Interactive Live Demo on GitHub Pages](https://addex12.github.io/School-CRM/)** (`demo/index.html`) — a full static simulator of the production app. Switch between **Admin**, **Teacher**, **Student**, and **Parent** portals to explore students, classes, attendance, exams & results, fees, reports, surveys, messaging, tickets and more right in your browser.
 
 ---
 
 ## 👋 Overview
 
-**School CRM** is a full-featured, open-source **School Management System & Education CRM** built with **PHP 8.2+**, **MySQL/MariaDB**, **JavaScript (AJAX / Chart.js)**, and a **Node.js / Express** API layer. Inspired by clean ERPNext-style workspaces, it unifies school administration, parent-teacher communication, student feedback surveys, support ticketing, and audit trails.
+**School CRM** is a full-featured, open-source **School Management System & Education CRM** built with **PHP 8.2+**, **MySQL/MariaDB**, **JavaScript (AJAX / Chart.js)**, and a **Node.js / Express** API layer. Inspired by clean ERPNext-style workspaces, it unifies student, teacher and parent records, classes/subjects, attendance, exams/results, fees/payments, communication, surveys, support ticketing and audit trails.
 
 > [!TIP]
 > **Looking for turnkey school hosting?** Need School CRM installed on your school's own domain or subdomain (such as `yourschool.eleganceict.com`) with automated backups, custom branding, and CSV onboarding? Reach out at **[gizawadugna@gmail.com](mailto:gizawadugna@gmail.com)**!
@@ -90,8 +90,8 @@
 
 | Environment | Access Link | What's Included |
 | --- | --- | --- |
-| **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Static browser simulator with Admin/Teacher/Student/Parent role switcher, survey launcher, ticket workflow & CSV export. |
-| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | Full MySQL persistence (`db.sql`), PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
+| **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Full static simulator with **Admin / Teacher / Student / Parent** role portals: dashboards, students, teachers, parents, classes & sections, curriculums, subjects, attendance, exams & results, fees & payments, events/calendar, surveys, messages, announcements, bulk email, tickets/KB, feedback, reports, users/roles, audit/backup and settings. |
+| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | Complete MySQL persistence (`db.sql` + `database/migrations`), teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
 
 ---
 
@@ -100,11 +100,17 @@
 | Module | Capabilities |
 | --- | --- |
 | **👥 User & Role Management** | Role-based access control (**Admin, Teacher, Student, Parent**), CSV bulk user import/export, active-user tracking, and profile/password management. |
+| **🎓 Students, Teachers & Parents** | Student and teacher profiles, class/section placement, parent-student linking, portal accounts, bulk CSV assignment and exports. |
+| **🏫 Classes, Sections & Curriculums** | Full class CRUD with curriculum/level mapping, section management with capacity and student counts. |
+| **📘 Subjects & Assignments** | Subject CRUD plus class/teacher assignments with academic-year tracking. |
+| **🗓️ Attendance** | Daily attendance by class, section and date with present/absent/late/excused statuses, summaries, and teacher access for assigned classes. |
+| **📝 Exams & Results** | Exam creation, mark entry, automatic A–F grading, result publication and student notifications; teachers enter marks for their assigned classes. |
+| **💳 Fees & Payments** | Fee structures per class/term, payment recording with receipts, student balances/outstanding amounts, deletion/undo and notifications. |
+| **📅 Events & Calendar** | Role-visible event CRUD with an interactive month calendar. |
 | **📝 Survey Builder & Analytics** | Drag-and-drop survey builder (`survey_builder.php`), role-targeted or public surveys, participation charts, and response exports (`CSV` / `JSON`). |
 | **🎫 Ticketing & Knowledge Base** | Helpdesk tickets for students, parents, and teachers with status tracking (`open`, `in_progress`, `on_hold`, `resolved`) and self-service KB. |
 | **📢 Communication Suite** | Internal messaging, role-targeted announcements, feedback management, and bulk email via **PHPMailer**. |
-| **📊 ERP-Inspired Dashboards** | Real-time counters (students, teachers, parents, tickets, active/completed surveys) and **Chart.js** data visualizations. |
-| **📚 Classes & Curriculum** | Manage classes, sections, curriculums, and student/teacher assignments. |
+| **📊 ERP-Inspired Dashboards & Reports** | Real-time counters (students, teachers, parents, classes, subjects, attendance, fees, tickets, surveys), **Chart.js** visualizations and an academic/attendance/fee report overview. |
 | **🛡️ Security, Audit & Backups** | CSRF protection, prepared PDO queries, strict session cookies, security headers, activity/audit logs, and archive backup/restore. |
 | **🔌 Node.js / Express API** | Modular REST API backend (`backend/server.js`) for external integrations and AI extensions. |
 
@@ -158,9 +164,9 @@ flowchart TB
 
     subgraph Web["School CRM Web Platform"]
         Auth["🔐 Security & RBAC<br/>index.php · login.php · OAuth"]
-        Admin["🛠️ Admin Workspace<br/>admin/dashboard.php · survey_builder.php · support_tickets.php"]
-        Portal["🎓 User Portal<br/>user/dashboard.php · survey.php · messages.php"]
-        Demo["🌐 Static Live Demo<br/>demo/index.html (GitHub Pages)"]
+        Admin["🛠️ Admin Workspace<br/>students · teachers · parents · classes · subjects<br/>attendance · exams · fees · surveys · tickets"]
+        Portal["🎓 User Portals<br/>teacher workspace · student/parent results, attendance & fees"]
+        Demo["🌐 Static Interactive Demo<br/>demo/index.html · app.js · styles.css (GitHub Pages)"]
     end
 
     subgraph Data["Services & Storage"]
@@ -189,18 +195,21 @@ School-CRM/
 │   ├── CODEOWNERS
 │   ├── PULL_REQUEST_TEMPLATE.md
 │   └── dependabot.yml
-├── admin/                    # Admin dashboard, users, surveys, tickets, logs, backups
+├── admin/                    # Admin workspace: academics, users, surveys, tickets, logs, backups
 ├── api/                      # PHP AJAX & JSON endpoints
 ├── assets/                   # CSS, JS, and UI configuration
 ├── backend/                  # Node.js / Express REST API (server.js, db.js)
-├── demo/                     # Static interactive GitHub Pages live demo
-├── includes/                 # Shared auth, database, and helper modules
-├── migrations/               # Database migration scripts
+├── database/
+│   ├── migrations/           # Incremental SQL migrations (academic & CRM modules)
+│   └── seeds/                # Default academic structure seed
+├── demo/                     # Full static interactive demo (index.html, app.js, styles.css)
+├── includes/                 # Shared auth, database, functions and school_helpers
 ├── PHPMailer/ & PhpSpreadsheet/
 ├── Screenshots/              # Production UI screenshots
-├── user/                     # Student, teacher & parent portal pages
+├── scripts/                  # CLI utilities (create_admin.php bootstrap)
+├── user/                     # Portals: teacher workspace, student/parent results, attendance & fees
 ├── composer.json             # PHP 8.2+ dependencies
-├── db.sql                    # Initial MySQL / MariaDB schema
+├── db.sql                    # Initial MySQL / MariaDB schema (including academic tables)
 └── LICENSE                   # Apache License 2.0
 ```
 
@@ -224,15 +233,26 @@ School-CRM/
    ```bash
    mysql -u root -p school_crm < db.sql
    ```
-3. **Configure database credentials:**
-   Update `includes/config.php` with your database host, name, username, and password.
-4. **Set writable directories & start local server:**
+3. **Upgrade an existing database (optional):**
+   ```bash
+   mysql -u root -p school_crm < database/migrations/20270101_academic_crm_modules.sql
+   mysql -u root -p school_crm < database/seeds/insert_common_classes.sql
+   ```
+4. **Configure database credentials:**
+   Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` environment variables (recommended), or update `includes/config.php`. Use `APP_DEBUG=1` only while debugging locally.
+5. **Create the first administrator account:**
+   `db.sql` ships with roles and academic defaults but no user accounts. Create an active admin from the command line (avoid committing the password):
+   ```bash
+   php scripts/create_admin.php admin admin@yourschool.org 'ChooseAStrongPassword'
+   ```
+   Sign in at `login.php` with that username, then add teachers, students and parents from the admin workspace. Re-running the script updates and re-activates an existing account.
+6. **Set writable directories & start local server:**
    ```bash
    mkdir -p backups logs uploads
    chmod -R 755 backups logs uploads
    php -S localhost:8080
    ```
-5. *(Optional)* **Start the Node.js API:**
+7. *(Optional)* **Start the Node.js API:**
    ```bash
    cd backend && npm install && node server.js
    ```
@@ -244,7 +264,7 @@ School-CRM/
 
 1. **DNS / cPanel Subdomain:** Create an `A` record (pointing to your hosting server IP) or add `schoolcrm.eleganceict.com` in cPanel/Plesk **Domains / Subdomains**, and enable free **Let's Encrypt SSL**.
 2. **Upload Clean Application Files:** Upload the repository contents (excluding `.git/`, local `*.log`, and `demo/` if not needed) into the subdomain's document root.
-3. **Database & Config:** Create a MySQL database + user, import `db.sql`, and set credentials inside `includes/config.php`.
+3. **Database & Config:** Create a MySQL database + user, import `db.sql`, run `database/migrations/20270101_academic_crm_modules.sql` and the seed if upgrading, and set DB credentials via environment variables or `includes/config.php`.
 4. **Permissions:** Ensure `backups/`, `logs/`, and `uploads/` are writable (`755` or `775`) and keep `includes/config.php` out of public git commits.
 
 </details>
@@ -281,7 +301,7 @@ Looking to deploy **School CRM** for your school, college, or academy without ma
 <details>
 <summary><b>Topics & Keywords Covered (Click to expand)</b></summary>
 
-`School CRM` · `School Management System PHP MySQL` · `Open Source Student Parent Teacher Portal` · `School Survey Builder PHP` · `Education Helpdesk Ticketing System` · `School Feedback Management` · `Chart.js Education Analytics` · `ERPNext Inspired School Dashboard` · `Bulk Email PHPMailer School` · `School Knowledge Base` · `Classes and Curriculum Management` · `Ethiopia School Software` · `eleganceict`
+`School CRM` · `School Management System PHP MySQL` · `Open Source Student Parent Teacher Portal` · `School Survey Builder PHP` · `Education Helpdesk Ticketing System` · `School Feedback Management` · `Chart.js Education Analytics` · `ERPNext Inspired School Dashboard` · `Bulk Email PHPMailer School` · `School Knowledge Base` · `Classes and Curriculum Management` · `Ethiopia School Software` · `eleganceict` · `School Attendance PHP` · `Exam Results Management` · `School Fee Management` · `Teacher Workspace` · `Parent Portal`
 
 </details>
 

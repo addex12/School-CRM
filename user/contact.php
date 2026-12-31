@@ -7,9 +7,8 @@
  * GitHub: https://github.com/addex12
  */
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/db.php';
-
-global $pdo;
+requireLogin();
+require_once __DIR__ . '/../includes/config.php';
 
 // Get user information
 $user_id = $_SESSION['user_id'] ?? null;

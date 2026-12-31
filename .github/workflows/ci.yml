@@ -30,12 +30,53 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
+          node --check demo/app.js
           find assets style backend -name "*.js" -not -path "*/node_modules/*" -print0 | xargs -0 -n1 node --check
 
       - name: Validate static demo and screenshots
         run: |
           test -s demo/index.html
+          test -s demo/app.js
+          test -s demo/styles.css
           test -f Screenshots/admin-dashboard.png
           test -f Screenshots/admin-survey-response.png
           test -f Screenshots/survey-builder.png
           test -f Screenshots/survey-statistics.png
+
+      - name: Verify academic modules and schema are present
+        run: |
+          set -e
+          for f in \
+            includes/school_helpers.php \
+            admin/curriculums.php \
+            admin/subjects.php \
+            admin/parents.php \
+            admin/attendance.php \
+            admin/exams.php \
+            admin/fees.php \
+            admin/add_class.php \
+            admin/edit_class.php \
+            admin/delete_class.php \
+            admin/add_section.php \
+            admin/add_ticket.php \
+            admin/edit_student.php \
+            user/results.php \
+            user/attendance.php \
+            user/fees.php \
+            user/teaching.php \
+            save_event.php \
+            scripts/create_admin.php \
+            database/migrations/20270101_academic_crm_modules.sql \
+            database/seeds/insert_common_classes.sql; do
+            test -s "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+          for t in academic_years curriculums class_levels classes sections subjects class_subjects \
+                   enrollments attendance exams exam_results fee_structures fee_payments \
+                   notifications templates system_logs oauth_settings; do
+            grep -q "CREATE TABLE.*\`$t\`" db.sql || { echo "Missing table in db.sql: $t"; exit 1; }
+          done
+          for label in "Students" "Teachers" "Parents" "Classes & Sections" "Curriculums" \
+                       "Subjects" "Attendance" "Exams & Results" "Fees & Payments" \
+                       "Events & Calendar" "Reports & Analytics" "Audit Trail"; do
+            grep -q "$label" demo/app.js || { echo "Demo module label missing: $label"; exit 1; }
+          done

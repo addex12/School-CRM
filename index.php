@@ -73,7 +73,7 @@ $_COOKIE = sanitize($_COOKIE);
 // 9. RBAC Enforcement Example (should be expanded in all scripts)
 function require_role($role_id) {
     if (!isset($_SESSION['user_id']) || !isset($_SESSION['role_id']) || $_SESSION['role_id'] != $role_id) {
-        header('Location: /login.php');
+        header('Location: login.php');
         exit();
     }
 }

@@ -150,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             .then(result => {
                 if (result.success) {
                     alert('Message sent successfully!');
-                    window.location.href = 'inbox.php';
+                    window.location.href = 'messages.php';
                 } else {
                     alert(result.error);
                 }

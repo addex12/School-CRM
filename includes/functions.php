@@ -12,12 +12,29 @@ require_once 'db.php';
 // Register new user
 function registerUser($username, $email, $password, $role = 'parent') {
     global $pdo;
-    
+
     $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-    
+    $roleName = strtolower(trim((string)$role));
+
     try {
-        $stmt = $pdo->prepare("INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)");
-        return $stmt->execute([$username, $email, $hashed_password, $role]);
+        $stmt = $pdo->prepare("SELECT id, role_name FROM roles WHERE LOWER(role_name) = ? LIMIT 1");
+        $stmt->execute([$roleName]);
+        $roleRow = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$roleRow) return false;
+
+        $stmt = $pdo->prepare("INSERT INTO users (username, email, password, role_id, active) VALUES (?, ?, ?, ?, 1)");
+        $ok = $stmt->execute([$username, $email, $hashed_password, $roleRow['id']]);
+        if (!$ok) return false;
+
+        $userId = (int)$pdo->lastInsertId();
+        if ($roleName === 'student') {
+            $pdo->prepare("INSERT INTO students (user_id, status) VALUES (?, 'active')")->execute([$userId]);
+        } elseif ($roleName === 'teacher') {
+            $pdo->prepare("INSERT INTO teachers (user_id, status) VALUES (?, 'active')")->execute([$userId]);
+        } elseif ($roleName === 'parent') {
+            $pdo->prepare("INSERT INTO parents (user_id) VALUES (?)")->execute([$userId]);
+        }
+        return true;
     } catch (PDOException $e) {
         error_log("Error registering user: " . $e->getMessage());
         return false;
@@ -40,7 +57,8 @@ function loginUser($username, $password) {
     if ($user && password_verify($password, $user['password'])) {
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['role'];
+        $_SESSION['role_id'] = $user['role_id'] ?? null;
+        $_SESSION['role'] = $user['role'] ?? null;
 
         // Update last_active column
         updateLastActive($user['id']);

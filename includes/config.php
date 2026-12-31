@@ -1,25 +1,30 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$appDebug = getenv('APP_DEBUG') === '1';
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', $appDebug ? '1' : '0');
+ini_set('log_errors', '1');
 require_once __DIR__ . '/../vendor/autoload.php'; // Include Composer autoloader
 require_once __DIR__ . '/db.php'; // Ensure the correct path to the db.php file
 require_once __DIR__ . '/functions.php'; // Ensure the correct path to the functions.php file
 
-// Base configuration
-define('BASE_URL', 'http://crm.flipperschool.com/');
-define('UPLOAD_DIR', __DIR__ . '/../uploads');
+// Base configuration (override with environment variables in deployments)
+define('BASE_URL', getenv('BASE_URL') ?: 'http://crm.flipperschool.com/');
+define('UPLOAD_DIR', getenv('UPLOAD_DIR') ?: (__DIR__ . '/../uploads'));
 
-// Database configuration
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'school_crm');
-define('DB_USER', 'flipperschool');
-define('DB_PASS', '');
+// Database configuration (override with environment variables in deployments)
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_NAME', getenv('DB_NAME') ?: 'school_crm');
+define('DB_USER', getenv('DB_USER') ?: 'flipperschool');
+define('DB_PASS', getenv('DB_PASS') ?: '');
+define('DB_PORT', getenv('DB_PORT') ?: '3306');
 
 // Database connection
 try {
     $pdo = new PDO(
-        "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=utf8mb4",
         DB_USER,
         DB_PASS,
         [

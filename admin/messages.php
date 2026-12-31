@@ -22,7 +22,7 @@ $admins = $pdo->query("SELECT id, username, last_active FROM users WHERE role_id
 // Get unread counts for each user (highlight users with unread messages)
 // Use parameterized query for security
 $unreadCounts = [];
-$stmt = $pdo->prepare("SELECT sender_id, COUNT(*) as unread FROM messages WHERE is_read = 0 AND receiver_id = ?");
+$stmt = $pdo->prepare("SELECT sender_id, COUNT(*) as unread FROM messages WHERE is_read = 0 AND receiver_id = ? GROUP BY sender_id");
 $stmt->execute([isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 0]);
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $unreadCounts[$row['sender_id']] = $row['unread'];

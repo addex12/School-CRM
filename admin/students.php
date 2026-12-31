@@ -1,555 +1,231 @@
 <?php
-/**
- * Developer: Adugna Gizaw
- * Email: gizawadugna@gmail.com
- * LinkedIn: https://www.linkedin.com/in/eleganceict
- * Twitter: https://twitter.com/eleganceict1
- * GitHub: https://github.com/addex12
- */
-ob_start();
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
-
+require_once '../includes/school_helpers.php';
 $pageTitle = "Students";
 
-// --- Ensure all users with student role are in students table ---
-$studentUsers = $pdo->query("SELECT u.id FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE r.role_name = 'student'")->fetchAll(PDO::FETCH_COLUMN);
-foreach ($studentUsers as $user_id) {
-    $exists = $pdo->prepare("SELECT id FROM students WHERE user_id=?");
-    $exists->execute([$user_id]);
-    if (!$exists->fetchColumn()) {
-        $pdo->prepare("INSERT INTO students (user_id, status) VALUES (?, 'active')")->execute([$user_id]);
-    }
-}
+// Ensure every student-role user has a students profile row.
+try {
+    $pdo->exec("INSERT INTO students (user_id, status)
+        SELECT u.id, 'active' FROM users u
+        JOIN roles r ON r.id = u.role_id
+        LEFT JOIN students s ON s.user_id = u.id
+        WHERE r.role_name = 'student' AND s.id IS NULL");
+} catch (Exception $e) {}
 
-// --- List all users with student role, even if not assigned to a class/section ---
-$stmt = $pdo->query("
-    SELECT 
-        u.id AS user_id, u.username, u.email, 
-        s.id AS student_id, s.class_id, s.section_id, s.status, s.created_at
-    FROM users u
-    LEFT JOIN students s ON s.user_id = u.id
-    LEFT JOIN roles r ON u.role_id = r.id
-    WHERE r.role_name = 'student'
-    ORDER BY u.username
-");
-$students = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$classes = schoolClasses($pdo);
+$sections = $pdo->query("SELECT s.id, s.class_id, s.section_name, CONCAT(c.class_name, ' — ', s.section_name) AS label
+    FROM sections s JOIN classes c ON c.id = s.class_id ORDER BY c.class_name, s.section_name")->fetchAll(PDO::FETCH_ASSOC);
 
-// Handle bulk assign (CSV import)
-$bulk_error = $bulk_success = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_assign'])) {
-    if (!empty($_FILES['csv_file']['tmp_name'])) {
-        $file = fopen($_FILES['csv_file']['tmp_name'], 'r');
-        $row = 0; $assigned = 0; $errors = [];
-        while (($data = fgetcsv($file)) !== false) {
-            $row++;
-            if ($row == 1) continue; // skip header
-            $username = trim($data[0] ?? '');
-            $class_id = intval($data[1] ?? 0);
-            $section_id = intval($data[2] ?? 0);
-            if (!$username || !$class_id) {
-                $errors[] = "Row $row: Missing username or class_id";
-                continue;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+    try {
+        if ($action === 'bulk_assign') {
+            $selected = array_map('intval', $_POST['selected_students'] ?? []);
+            $classId = (int)($_POST['class_id'] ?? 0);
+            $sectionId = (int)($_POST['section_id'] ?? 0);
+            if (!$classId) throw new Exception('Choose a class to assign students to.');
+            if ($sectionId) {
+                $stmt = $pdo->prepare("SELECT class_id FROM sections WHERE id = ?");
+                $stmt->execute([$sectionId]);
+                if ((int)$stmt->fetchColumn() !== $classId) throw new Exception('The selected section does not belong to that class.');
             }
-            $stmt = $pdo->prepare("SELECT id FROM users WHERE username=?");
-            $stmt->execute([$username]);
-            $user = $stmt->fetch();
-            if (!$user) {
-                $errors[] = "Row $row: User not found";
-                continue;
+            $count = 0;
+            $update = $pdo->prepare("UPDATE students SET class_id = ?, section_id = ? WHERE id = ?");
+            foreach ($selected as $sid) {
+                if ($sid > 0) { $update->execute([$classId, $sectionId ?: null, $sid]); $count++; }
             }
-            $student_id = $pdo->query("SELECT id FROM students WHERE user_id=" . intval($user['id']))->fetchColumn();
-            if (!$student_id) {
-                $errors[] = "Row $row: Student not found";
-                continue;
-            }
-            $pdo->prepare("UPDATE students SET class_id=? WHERE id=?")->execute([$class_id, $student_id]);
-            if ($section_id) {
-                // Remove student from all batches (sections) for this student (ensure only one section at a time)
-                $remove = $pdo->prepare("
-                    DELETE FROM enrollments 
-                    WHERE student_id=?
-                ");
-                $remove->execute([$student_id]);
-
-                // Find or create batch for this class/section
-                $batch = $pdo->prepare("SELECT id FROM batches WHERE class_id=? AND section_id=?");
-                $batch->execute([$class_id, $section_id]);
-                $batch_id = $batch->fetchColumn();
-                if (!$batch_id) {
-                    // Fetch a valid program_id (first available) or fallback to a safe value
-                    $program_id = $pdo->query("SELECT id FROM programs LIMIT 1")->fetchColumn();
-                    if (!$program_id) {
-                        // If no program exists, create one or handle error as needed
-                        $pdo->prepare("INSERT INTO programs (name) VALUES ('Default Program')")->execute();
-                        $program_id = $pdo->lastInsertId();
-                    }
-                    $pdo->prepare("INSERT INTO batches (program_id, class_id, section_id, name) VALUES (?, ?, ?, ?)")
-                        ->execute([$program_id, $class_id, $section_id, "Class $class_id - Section $section_id"]);
-                    $batch_id = $pdo->lastInsertId();
+            schoolFlash($pdo, 'Students assigned', "Assigned $count students to class #$classId", "$count student(s) assigned to the selected class/section.");
+        } elseif ($action === 'import_csv') {
+            if (empty($_FILES['csv_file']['tmp_name'])) throw new Exception('Choose a CSV file to import.');
+            $fh = fopen($_FILES['csv_file']['tmp_name'], 'r');
+            $header = fgetcsv($fh);
+            if (!$header) throw new Exception('The CSV file is empty.');
+            $cols = array_map(function ($h) { return strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string)$h))); }, $header);
+            $findCol = function (array $names) use ($cols) {
+                foreach ($names as $n) { $i = array_search($n, $cols, true); if ($i !== false) return $i; }
+                return false;
+            };
+            $uIdx = $findCol(['username', 'student']);
+            $cIdIdx = $findCol(['class_id']);
+            $cNameIdx = $findCol(['class_name', 'class']);
+            $sIdIdx = $findCol(['section_id']);
+            $sNameIdx = $findCol(['section_name', 'section']);
+            if ($uIdx === false || ($cIdIdx === false && $cNameIdx === false)) throw new Exception('CSV needs username and class_id/class_name columns.');
+            $studentsStmt = $pdo->prepare("SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.username = ? LIMIT 1");
+            $classById = $pdo->prepare("SELECT id FROM classes WHERE id = ?");
+            $classByName = $pdo->prepare("SELECT id FROM classes WHERE class_name = ? LIMIT 1");
+            $sectionByRow = $pdo->prepare("SELECT id FROM sections WHERE class_id = ? AND (id = ? OR section_name = ?) LIMIT 1");
+            $update = $pdo->prepare("UPDATE students SET class_id = ?, section_id = ? WHERE id = ?");
+            $imported = 0; $errors = []; $line = 1;
+            while (($data = fgetcsv($fh)) !== false) {
+                $line++;
+                $username = trim((string)($data[$uIdx] ?? ''));
+                if ($username === '') continue;
+                $studentsStmt->execute([$username]);
+                $studentId = $studentsStmt->fetchColumn();
+                if (!$studentId) { $errors[] = "Line $line: student '$username' not found"; continue; }
+                $classId = 0;
+                if ($cIdIdx !== false && trim((string)($data[$cIdIdx] ?? '')) !== '') {
+                    $classById->execute([(int)$data[$cIdIdx]]);
+                    $classId = (int)$classById->fetchColumn();
+                } elseif ($cNameIdx !== false) {
+                    $classByName->execute([trim((string)($data[$cNameIdx] ?? ''))]);
+                    $classId = (int)$classByName->fetchColumn();
                 }
-                // Enroll student in batch
-                $exists = $pdo->prepare("SELECT id FROM enrollments WHERE student_id=? AND batch_id=?");
-                $exists->execute([$student_id, $batch_id]);
-                if (!$exists->fetch()) {
-                    $pdo->prepare("INSERT INTO enrollments (student_id, batch_id) VALUES (?,?)")->execute([$student_id, $batch_id]);
+                if (!$classId) { $errors[] = "Line $line: class not found"; continue; }
+                $sectionId = 0;
+                if ($sIdIdx !== false && trim((string)($data[$sIdIdx] ?? '')) !== '') {
+                    $sectionByRow->execute([$classId, (int)$data[$sIdIdx], '']);
+                    $sectionId = (int)$sectionByRow->fetchColumn();
+                } elseif ($sNameIdx !== false && trim((string)($data[$sNameIdx] ?? '')) !== '') {
+                    $sectionByRow->execute([$classId, 0, strtoupper(trim((string)$data[$sNameIdx]))]);
+                    $sectionId = (int)$sectionByRow->fetchColumn();
                 }
+                $update->execute([$classId, $sectionId ?: null, $studentId]);
+                $imported++;
             }
-            $assigned++;
+            fclose($fh);
+            $_SESSION['success'] = "Imported $imported student assignment(s)." . ($errors ? ' Issues: ' . implode('; ', array_slice($errors, 0, 5)) : '');
+            schoolLogAction($pdo, 'Students imported', "CSV import assigned $imported students");
         }
-        fclose($file);
-        $bulk_success = "$assigned students assigned. " . (count($errors) ? implode("; ", $errors) : "");
-    } else {
-        $bulk_error = "Please upload a valid CSV file.";
+    } catch (Exception $e) {
+        $_SESSION['error'] = $e->getMessage();
     }
+    header('Location: students.php');
+    exit;
 }
 
-// --- Bulk assign selected students to class/section ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_assign_selected'])) {
-    $selected_students = $_POST['selected_students'] ?? [];
-    $class_id = intval($_POST['bulk_class_id'] ?? 0);
-    $section_id = $_POST['bulk_section_id'] !== "" ? intval($_POST['bulk_section_id']) : null;
-    $assigned = 0; $errors = [];
-    foreach ($selected_students as $student_id) {
-        $student_id = intval($student_id);
-        if (!$student_id || !$class_id) continue;
-        // Assign both class and section at once
-        $pdo->prepare("UPDATE students SET class_id=?, section_id=? WHERE id=?")->execute([$class_id, $section_id, $student_id]);
-        if ($section_id) {
-            // Remove from all batches
-            $pdo->prepare("DELETE FROM enrollments WHERE student_id=?")->execute([$student_id]);
-            // Find or create batch
-            $batch = $pdo->prepare("SELECT id FROM batches WHERE class_id=? AND section_id=?");
-            $batch->execute([$class_id, $section_id]);
-            $batch_id = $batch->fetchColumn();
-            if (!$batch_id) {
-                $program_id = $pdo->query("SELECT id FROM programs LIMIT 1")->fetchColumn();
-                if (!$program_id) {
-                    $pdo->prepare("INSERT INTO programs (name) VALUES ('Default Program')")->execute();
-                    $program_id = $pdo->lastInsertId();
-                }
-                $pdo->prepare("INSERT INTO batches (program_id, class_id, section_id, name) VALUES (?, ?, ?, ?)")
-                    ->execute([$program_id, $class_id, $section_id, "Class $class_id - Section $section_id"]);
-                $batch_id = $pdo->lastInsertId();
-            }
-            // Enroll student in batch
-            $exists = $pdo->prepare("SELECT id FROM enrollments WHERE student_id=? AND batch_id=?");
-            $exists->execute([$student_id, $batch_id]);
-            if (!$exists->fetch()) {
-                $pdo->prepare("INSERT INTO enrollments (student_id, batch_id) VALUES (?,?)")->execute([$student_id, $batch_id]);
-            }
+if (isset($_GET['delete_student']) && is_numeric($_GET['delete_student'])) {
+    $sid = (int)$_GET['delete_student'];
+    try {
+        $stmt = $pdo->prepare("SELECT user_id FROM students WHERE id = ?");
+        $stmt->execute([$sid]);
+        $userId = $stmt->fetchColumn();
+        if (!$userId) throw new Exception('Student not found.');
+        $pdo->beginTransaction();
+        foreach (['student_parents', 'enrollments'] as $table) {
+            try { $pdo->prepare("DELETE FROM $table WHERE student_id = ?")->execute([$sid]); } catch (Exception $e) {}
         }
-        $assigned++;
-    }
-    $bulk_success = "$assigned students assigned to class" . ($section_id ? " and section" : "") . ".";
-}
-
-// Handle single assign (form below)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_single'])) {
-    $student_id = intval($_POST['student_id'] ?? 0);
-    $class_id = intval($_POST['class_id'] ?? 0);
-    $section_id = intval($_POST['section_id'] ?? 0);
-
-    if ($student_id && $class_id) {
-        // Update student's class
-        $pdo->prepare("UPDATE students SET class_id=? WHERE id=?")->execute([$class_id, $student_id]);
-        if ($section_id) {
-            // Remove student from all batches (sections) for this student (ensure only one section at a time)
-            $remove = $pdo->prepare("
-                DELETE FROM enrollments 
-                WHERE student_id=?
-            ");
-            $remove->execute([$student_id]);
-
-            // Find or create batch for this class/section
-            $batch = $pdo->prepare("SELECT id FROM batches WHERE class_id=? AND section_id=?");
-            $batch->execute([$class_id, $section_id]);
-            $batch_id = $batch->fetchColumn();
-            if (!$batch_id) {
-                // Fetch a valid program_id (first available) or fallback to a safe value
-                $program_id = $pdo->query("SELECT id FROM programs LIMIT 1")->fetchColumn();
-                if (!$program_id) {
-                    $pdo->prepare("INSERT INTO programs (name) VALUES ('Default Program')")->execute();
-                    $program_id = $pdo->lastInsertId();
-                }
-                $pdo->prepare("INSERT INTO batches (program_id, class_id, section_id, name) VALUES (?, ?, ?, ?)")
-                    ->execute([$program_id, $class_id, $section_id, "Class $class_id - Section $section_id"]);
-                $batch_id = $pdo->lastInsertId();
-            }
-            // Enroll student in batch if not already enrolled
-            $exists = $pdo->prepare("SELECT id FROM enrollments WHERE student_id=? AND batch_id=?");
-            $exists->execute([$student_id, $batch_id]);
-            if (!$exists->fetch()) {
-                $pdo->prepare("INSERT INTO enrollments (student_id, batch_id) VALUES (?,?)")->execute([$student_id, $batch_id]);
-            }
+        foreach (['attendance', 'exam_results', 'fee_payments'] as $table) {
+            try { $pdo->prepare("DELETE FROM $table WHERE student_id = ?")->execute([$sid]); } catch (Exception $e) {}
         }
-        // Optionally, add a success message (not required)
-        header("Location: students.php?assigned=1");
-        exit;
+        $pdo->prepare("DELETE FROM students WHERE id = ?")->execute([$sid]);
+        $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$userId]);
+        $pdo->commit();
+        schoolFlash($pdo, 'Student deleted', "Deleted student #$sid and user #$userId", 'Student account deleted.');
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $_SESSION['error'] = $e->getMessage();
     }
+    header('Location: students.php');
+    exit;
 }
 
-// Export students
+$filterClass = (int)($_GET['class_id'] ?? 0);
+$filterSection = (int)($_GET['section_id'] ?? 0);
+$search = trim($_GET['search'] ?? '');
+$students = schoolStudents($pdo, $filterClass ?: null, $filterSection ?: null, $search);
+$allStudents = schoolStudents($pdo);
+$assignedCount = 0;
+foreach ($allStudents as $st) if (!empty($st['class_id'])) $assignedCount++;
+
 if (isset($_GET['export'])) {
-    header('Content-Type: text/csv');
+    header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="students_export.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['username', 'class_id', 'section_id']);
+    fputcsv($out, ['username', 'email', 'class_id', 'class_name', 'section_id', 'section_name', 'status', 'enrollment_no']);
     foreach ($students as $s) {
-        fputcsv($out, [$s['username'], $s['class_id'], $s['section_id'] ?? '']);
+        fputcsv($out, [$s['username'], $s['email'], $s['class_id'], $s['class_name'], $s['section_id'], $s['section_name'], $s['status'], $s['enrollment_no']]);
     }
     fclose($out);
     exit;
-}
-
-// Handle CRUD actions for students
-if (isset($_GET['delete_student']) && is_numeric($_GET['delete_student'])) {
-    $student_id = intval($_GET['delete_student']);
-    // Get user_id before deleting
-    $user_id = $pdo->query("SELECT user_id FROM students WHERE id=" . $student_id)->fetchColumn();
-    if ($user_id) {
-        $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$student_id]);
-        $pdo->prepare("DELETE FROM users WHERE id=?")->execute([$user_id]);
-    }
-    header("Location: students.php?msg=Student+deleted");
-    exit;
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_student'])) {
-    $student_id = intval($_POST['student_id']);
-    $class_id = intval($_POST['class_id']);
-    $section_id = $_POST['section_id'] !== "" ? intval($_POST['section_id']) : null;
-    $status = trim($_POST['status']);
-    $pdo->prepare("UPDATE students SET class_id=?, section_id=?, status=? WHERE id=?")
-        ->execute([$class_id, $section_id, $status, $student_id]);
-    header("Location: students.php?msg=Student+updated");
-    exit;
-}
-
-// --- AJAX handler for editing a student (class/section/status) ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_edit_student'])) {
-    $student_id = intval($_POST['student_id']);
-    $class_id = intval($_POST['class_id']);
-    $section_id = $_POST['section_id'] !== "" ? intval($_POST['section_id']) : null;
-    $status = trim($_POST['status']);
-    $pdo->prepare("UPDATE students SET class_id=?, section_id=?, status=? WHERE id=?")
-        ->execute([$class_id, $section_id, $status, $student_id]);
-    // Also update enrollments if section is set
-    if ($section_id) {
-        $pdo->prepare("DELETE FROM enrollments WHERE student_id=?")->execute([$student_id]);
-        $batch = $pdo->prepare("SELECT id FROM batches WHERE class_id=? AND section_id=?");
-        $batch->execute([$class_id, $section_id]);
-        $batch_id = $batch->fetchColumn();
-        if (!$batch_id) {
-            $program_id = $pdo->query("SELECT id FROM programs LIMIT 1")->fetchColumn();
-            if (!$program_id) {
-                $pdo->prepare("INSERT INTO programs (name) VALUES ('Default Program')")->execute();
-                $program_id = $pdo->lastInsertId();
-            }
-            $pdo->prepare("INSERT INTO batches (program_id, class_id, section_id, name) VALUES (?, ?, ?, ?)")
-                ->execute([$program_id, $class_id, $section_id, "Class $class_id - Section $section_id"]);
-            $batch_id = $pdo->lastInsertId();
-        }
-        $exists = $pdo->prepare("SELECT id FROM enrollments WHERE student_id=? AND batch_id=?");
-        $exists->execute([$student_id, $batch_id]);
-        if (!$exists->fetch()) {
-            $pdo->prepare("INSERT INTO enrollments (student_id, batch_id) VALUES (?,?)")->execute([$student_id, $batch_id]);
-        }
-    }
-    echo json_encode(['success' => true]);
-    exit;
-}
-
-// --- AJAX handler for bulk assign selected students ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_bulk_assign_selected'])) {
-    $selected_students = $_POST['selected_students'] ?? [];
-    $class_id = intval($_POST['bulk_class_id'] ?? 0);
-    $section_id = $_POST['bulk_section_id'] !== "" ? intval($_POST['bulk_section_id']) : null;
-    $assigned = 0;
-    foreach ($selected_students as $student_id) {
-        $student_id = intval($student_id);
-        if (!$student_id || !$class_id) continue;
-        $pdo->prepare("UPDATE students SET class_id=?, section_id=? WHERE id=?")->execute([$class_id, $section_id, $student_id]);
-        if ($section_id) {
-            $pdo->prepare("DELETE FROM enrollments WHERE student_id=?")->execute([$student_id]);
-            $batch = $pdo->prepare("SELECT id FROM batches WHERE class_id=? AND section_id=?");
-            $batch->execute([$class_id, $section_id]);
-            $batch_id = $batch->fetchColumn();
-            if (!$batch_id) {
-                $program_id = $pdo->query("SELECT id FROM programs LIMIT 1")->fetchColumn();
-                if (!$program_id) {
-                    $pdo->prepare("INSERT INTO programs (name) VALUES ('Default Program')")->execute();
-                    $program_id = $pdo->lastInsertId();
-                }
-                $pdo->prepare("INSERT INTO batches (program_id, class_id, section_id, name) VALUES (?, ?, ?, ?)")
-                    ->execute([$program_id, $class_id, $section_id, "Class $class_id - Section $section_id"]);
-                $batch_id = $pdo->lastInsertId();
-            }
-            $exists = $pdo->prepare("SELECT id FROM enrollments WHERE student_id=? AND batch_id=?");
-            $exists->execute([$student_id, $batch_id]);
-            if (!$exists->fetch()) {
-                $pdo->prepare("INSERT INTO enrollments (student_id, batch_id) VALUES (?,?)")->execute([$student_id, $batch_id]);
-            }
-        }
-        $assigned++;
-    }
-    echo json_encode(['success' => true, 'assigned' => $assigned]);
-    exit;
-}
-
-function esc($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
-function sort_link($col, $label, $current_sort, $current_order) {
-    $next_order = ($current_sort === $col && $current_order === 'asc') ? 'desc' : 'asc';
-    $arrow = '';
-    if ($current_sort === $col) {
-        $arrow = $current_order === 'asc' ? ' ▲' : ' ▼';
-    }
-    $params = $_GET;
-    $params['sort'] = $col;
-    $params['order'] = $next_order;
-    $url = strtok($_SERVER["REQUEST_URI"], '?') . '?' . http_build_query($params);
-    return '<a href="' . esc($url) . '" style="color:inherit;text-decoration:none;">' . esc($label) . $arrow . '</a>';
 }
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title><?= esc($pageTitle) ?> - Admin Panel</title>
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/admin.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body { background: #f5f7fa; font-family: "Inter", "Segoe UI", Arial, sans-serif; }
-        .admin-main { margin-left: 260px; padding: 2rem 2.5rem; }
-        .dashboard-section {
-            background: #fff;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(44,62,80,0.07);
-            margin-bottom: 2rem;
-            padding: 2rem 2.5rem;
-        }
-        .students-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1.5rem;
-        }
-        .students-header h2 {
-            margin: 0;
-            font-size: 1.5rem;
-            color: #215967;
-            font-weight: 600;
-        }
-        .erpnext-btn, .btn, .btn-secondary, .btn-success {
-            display: inline-block;
-            padding: 8px 22px;
-            font-size: 15px;
-            border-radius: 4px;
-            border: none;
-            background: #f5f7fa;
-            color: #215967;
-            font-weight: 600;
-            transition: background 0.18s, color 0.18s, box-shadow 0.18s;
-            box-shadow: 0 1px 2px rgba(44,62,80,0.04);
-            cursor: pointer;
-            margin-right: 8px;
-            text-decoration: none;
-        }
-        .erpnext-btn:hover, .btn:hover, .btn-secondary:hover, .btn-success:hover {
-            background: #e2efda;
-            color: #215967;
-        }
-        .btn-success {
-            background: #27ae60;
-            color: #fff;
-        }
-        .btn-danger {
-            background: #e74c3c;
-            color: #fff;
-        }
-        .btn-sm, .erpnext-btn.btn-sm {
-            padding: 4px 14px;
-            font-size: 13px;
-        }
-        .excel-table {
-            border-collapse: collapse;
-            width: 100%;
-            background: #fff;
-        }
-        .excel-table th, .excel-table td {
-            border: 1px solid #bdbdbd;
-            padding: 10px 12px;
-            text-align: left;
-            font-size: 1em;
-        }
-        .excel-table th {
-            background: #e2efda;
-            color: #215967;
-            font-weight: bold;
-        }
-        .excel-table tr:nth-child(even) {
-            background: #f9f9f9;
-        }
-        .excel-table tr:hover {
-            background: #f4f8fb;
-        }
-        .form-label {
-            font-weight: 500;
-            color: #215967;
-            margin-bottom: 4px;
-            display: block;
-        }
-        select, input[type="file"], input[type="text"], input[type="number"], input[type="email"] {
-            border: 1px solid #bdbdbd;
-            border-radius: 4px;
-            padding: 7px 10px;
-            font-size: 1em;
-            background: #f9fafb;
-            margin-bottom: 10px;
-            width: 100%;
-        }
-        .table-responsive { overflow-x: auto; }
-        @media (max-width: 900px) {
-            .dashboard-section { padding: 1rem; }
-            .students-header { flex-direction: column; gap: 1rem; align-items: flex-start; }
-        }
-        @media (max-width: 600px) {
-            .excel-table th, .excel-table td { padding: 8px 6px; }
-        }
-    </style>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?= schoolEsc($pageTitle) ?> - Admin Panel</title>
+<link rel="stylesheet" href="../assets/css/academic.css">
 </head>
 <body>
-    <div class="admin-dashboard">
-        <?php include 'includes/admin_sidebar.php'; ?>
-        <div class="admin-main">
-            <header class="admin-header">
-                <h1 style="color:#215967; font-weight:700;"><?= esc($pageTitle) ?></h1>
-            </header>
-            <div class="content">
-                <div class="dashboard-section">
-                    <div class="students-header">
-                        <h2>Student List</h2>
-                        <a href="students.php?export=1" class="erpnext-btn btn-sm btn-secondary">Export Students</a>
-                        <a href="download_template.php?type=students_assign" class="erpnext-btn btn-sm btn-secondary">Download CSV Template</a>
-                    </div>
-                    <div class="table-responsive">
-                        <!-- Search bar -->
-                        <div style="margin-bottom:1.2rem;display:flex;align-items:center;gap:1rem;">
-                            <input type="text" id="studentSearch" placeholder="Search students..." style="flex:1;padding:10px 16px;border:1px solid #e5e7eb;border-radius:6px;font-size:1rem;background:#f9fafb;">
-                            <button class="erpnext-btn btn-primary" id="searchBtn" style="padding:10px 18px;"><i class="fas fa-search"></i> Search</button>
-                            <button class="erpnext-btn btn-secondary" id="clearSearch" style="padding:10px 18px;">Clear</button>
-                        </div>
-                        <table class="excel-table" id="studentsTable">
-                            <thead>
-                                <tr>
-                                    <th>User ID</th>
-                                    <th>Username</th>
-                                    <th>Email</th>
-                                    <th>Status</th>
-                                    <th>Created At</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="studentsTbody">
-                                <?php if (!empty($students)): ?>
-                                    <?php foreach ($students as $s): ?>
-                                        <tr>
-                                            <td><?= esc($s['user_id']) ?></td>
-                                            <td><?= esc($s['username']) ?></td>
-                                            <td><?= esc($s['email']) ?></td>
-                                            <td><?= esc($s['status'] ?? '-') ?></td>
-                                            <td><?= esc($s['created_at'] ?? '-') ?></td>
-                                            <td>
-                                                <a href="edit_user.php?id=<?= esc($s['user_id']) ?>" class="erpnext-btn btn-sm btn-secondary">Edit</a>
-                                                <a href="students.php?delete_student=<?= esc($s['student_id']) ?>" class="erpnext-btn btn-sm btn-danger" onclick="return confirm('Delete this student and user?')">Delete</a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="6">No students found.</td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
+<?php include __DIR__ . '/includes/admin_sidebar.php'; ?>
+<main class="adugna-admin-main school-main">
+<?php include __DIR__ . '/includes/alerts.php'; ?>
+<div class="school-page-head">
+    <div><h1><i class="fas fa-user-graduate"></i> Students</h1><p>Manage student accounts, class/section placement and imports.</p></div>
+    <div class="school-actions">
+        <a class="school-btn" href="add_users.php?role=student"><i class="fas fa-plus"></i> Add Student</a>
+        <a class="school-btn secondary" href="download_template.php?type=students_assign"><i class="fas fa-download"></i> CSV Template</a>
+        <a class="school-btn secondary" href="students.php?export=1<?= $filterClass ? '&class_id=' . $filterClass : '' ?><?= $filterSection ? '&section_id=' . $filterSection : '' ?><?= $search !== '' ? '&search=' . urlencode($search) : '' ?>"><i class="fas fa-file-csv"></i> Export CSV</a>
     </div>
-    <?php include 'includes/footer.php'; ?>
-    <script>
-        // Real-time search/filter functionality using JSON data
-        document.addEventListener('DOMContentLoaded', function() {
-            const searchInput = document.getElementById('studentSearch');
-            const searchBtn = document.getElementById('searchBtn');
-            const clearBtn = document.getElementById('clearSearch');
-            const tbody = document.getElementById('studentsTbody');
+</div>
 
-            // Prepare students data as JSON for client-side filtering
-            const studentsData = <?=
-                json_encode(array_map(function($s) {
-                    return [
-                        'student_id' => $s['student_id'],
-                        'user_id' => $s['user_id'],
-                        'username' => $s['username'],
-                        'email' => $s['email'],
-                        'status' => $s['status'],
-                        'created_at' => $s['created_at']
-                    ];
-                }, $students));
-            ?>;
+<div class="school-grid" style="margin-bottom:1rem">
+    <div class="school-stat"><div class="label">Total students</div><div class="value"><?= count($allStudents) ?></div></div>
+    <div class="school-stat"><div class="label">Assigned to a class</div><div class="value"><?= $assignedCount ?></div><div class="hint"><?= count($allStudents) - $assignedCount ?> unassigned</div></div>
+    <div class="school-stat"><div class="label">Showing</div><div class="value"><?= count($students) ?></div><div class="hint">Current filters</div></div>
+</div>
 
-            function renderRows(filtered) {
-                if (!filtered.length) {
-                    tbody.innerHTML = '<tr><td colspan="6">No students found.</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = filtered.map(function(s) {
-                    return `<tr>
-                        <td>${s.user_id || ''}</td>
-                        <td>${s.username || ''}</td>
-                        <td>${s.email || ''}</td>
-                        <td>${s.status || '-'}</td>
-                        <td>${s.created_at || '-'}</td>
-                        <td>
-                            <a href="edit_user.php?id=${s.user_id}" class="erpnext-btn btn-sm btn-secondary">Edit</a>
-                            <a href="students.php?delete_student=${s.student_id}" class="erpnext-btn btn-sm btn-danger" onclick="return confirm('Delete this student and user?')">Delete</a>
-                        </td>
-                    </tr>`;
-                }).join('');
-            }
+<section class="school-card">
+    <h2><i class="fas fa-filter"></i> Filter</h2>
+    <form class="school-form" method="get">
+        <div class="field"><label>Class</label><select name="class_id"><?= schoolOptions($classes, 'id', 'class_name', $filterClass ?: null, 'All classes') ?></select></div>
+        <div class="field"><label>Section</label><select name="section_id"><?= schoolOptions($sections, 'id', 'label', $filterSection ?: null, 'All sections') ?></select></div>
+        <div class="field"><label>Search</label><input name="search" value="<?= schoolEsc($search) ?>" placeholder="Username or email"></div>
+        <div class="field"><div class="school-actions"><button class="school-btn" type="submit">Apply</button><a class="school-btn secondary" href="students.php">Reset</a></div></div>
+    </form>
+</section>
 
-            function filterRows() {
-                const val = searchInput.value.toLowerCase();
-                const filtered = studentsData.filter(function(s) {
-                    return Object.values(s).join(' ').toLowerCase().includes(val);
-                });
-                renderRows(filtered);
-            }
+<section class="school-card">
+    <h2><i class="fas fa-users"></i> Students</h2>
+    <form method="post" id="bulkForm">
+        <input type="hidden" name="action" value="bulk_assign">
+        <div class="school-form" style="margin-bottom:.8rem">
+            <div class="field"><label>Assign selected to class</label><select name="class_id" required><?= schoolOptions($classes, 'id', 'class_name', null, 'Select class') ?></select></div>
+            <div class="field"><label>Section</label><select name="section_id"><?= schoolOptions($sections, 'id', 'label', null, 'No section') ?></select></div>
+            <div class="field"><button class="school-btn success" type="submit"><i class="fas fa-check"></i> Assign Selected</button></div>
+        </div>
+        <div class="school-table-wrap">
+            <table class="school-table">
+                <thead><tr><th><input type="checkbox" id="selectAll" aria-label="Select all"></th><th>Student</th><th>Class</th><th>Section</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                <?php if (!$students): ?><tr><td colspan="6" class="school-empty">No students found.</td></tr><?php endif; ?>
+                <?php foreach ($students as $s): ?>
+                    <tr>
+                        <td><input type="checkbox" name="selected_students[]" value="<?= (int)$s['student_id'] ?>"></td>
+                        <td><strong><?= schoolEsc($s['username']) ?></strong><div class="school-muted"><?= schoolEsc($s['email']) ?></div></td>
+                        <td><?= schoolEsc($s['class_name'] ?? '—') ?></td>
+                        <td><?= schoolEsc($s['section_name'] ?? '—') ?></td>
+                        <td><span class="school-badge <?= strtolower((string)$s['status']) === 'active' ? 'green' : 'amber' ?>"><?= schoolEsc($s['status'] ?: 'active') ?></span></td>
+                        <td><div class="school-actions">
+                            <a class="school-btn secondary small" href="edit_student.php?id=<?= (int)$s['student_id'] ?>">Edit</a>
+                            <a class="school-btn danger small" href="students.php?delete_student=<?= (int)$s['student_id'] ?>" onclick="return confirm('Delete this student and their user account?');">Delete</a>
+                        </div></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </form>
+</section>
 
-            // Real-time filtering as you type
-            searchInput.addEventListener('input', filterRows);
-
-            // On search button click, show only filtered results (same as real-time)
-            searchBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                filterRows();
-            });
-
-            // Clear search
-            clearBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                searchInput.value = '';
-                renderRows(studentsData);
-            });
-
-            // Initial render
-            renderRows(studentsData);
-        });
-    </script>
-</body>
-</html>
-<?php ob_end_flush(); ?>
+<section class="school-card">
+    <h2><i class="fas fa-file-import"></i> Import Class/Section Assignments (CSV)</h2>
+    <p class="school-muted">Columns supported: <code>username</code>, and <code>class_name</code> or <code>class_id</code>, plus optional <code>section_name</code> or <code>section_id</code>.</p>
+    <form class="school-form" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="action" value="import_csv">
+        <div class="field"><label>CSV file</label><input type="file" name="csv_file" accept=".csv,text/csv" required></div>
+        <div class="field"><button class="school-btn" type="submit"><i class="fas fa-upload"></i> Import</button></div>
+    </form>
+</section>
+</main>
+<?php include __DIR__ . '/includes/footer.php'; ?>
+<script>
+document.getElementById('selectAll')?.addEventListener('change', function () {
+    document.querySelectorAll('input[name="selected_students[]"]').forEach(cb => cb.checked = this.checked);
+});
+</script>
+</body></html>

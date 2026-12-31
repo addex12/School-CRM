@@ -1,9 +1,22 @@
 {
   "menu": [
+    { "title": "Dashboard", "icon": "tachometer-alt", "link": "dashboard.php" },
     {
-      "title": "Dashboard",
-      "icon": "tachometer-alt",
-      "link": "dashboard.php"
+      "title": "School",
+      "icon": "school",
+      "items": [
+        { "title": "Students", "icon": "user-graduate", "link": "students.php" },
+        { "title": "Teachers", "icon": "chalkboard-teacher", "link": "teachers.php" },
+        { "title": "Parents & Guardians", "icon": "user-friends", "link": "parents.php" },
+        { "title": "Classes & Sections", "icon": "columns", "link": "classes.php" },
+        { "title": "Curriculums", "icon": "layer-group", "link": "curriculums.php" },
+        { "title": "Subjects", "icon": "book", "link": "subjects.php" },
+        { "title": "Attendance", "icon": "calendar-check", "link": "attendance.php" },
+        { "title": "Exams & Results", "icon": "pen-alt", "link": "exams.php" },
+        { "title": "Fees & Payments", "icon": "money-bill-wave", "link": "fees.php" },
+        { "title": "Events & Calendar", "icon": "calendar-alt", "link": "events.php" }
+      ],
+      "id": "school-menu"
     },
     {
       "title": "Users",
@@ -34,7 +47,8 @@
       "items": [
         { "title": "Messages", "icon": "envelope", "link": "messages.php" },
         { "title": "Announcements", "icon": "bullhorn", "link": "announcements.php" },
-        { "title": "Bulk Emails", "icon": "bell", "link": "bulk_email.php" }
+        { "title": "Bulk Emails", "icon": "bell", "link": "bulk_email.php" },
+        { "title": "Email Templates", "icon": "file-code", "link": "templates.php" }
       ],
       "id": "communications-menu"
     },
@@ -57,15 +71,24 @@
       "id": "feedback-menu"
     },
     {
+      "title": "Reports",
+      "icon": "chart-line",
+      "items": [
+        { "title": "Reports Overview", "icon": "chart-pie", "link": "view_reports.php" },
+        { "title": "Generate Reports", "icon": "file-export", "link": "generate_reports.php" },
+        { "title": "Audit Log", "icon": "history", "link": "audit_log.php" }
+      ],
+      "id": "reports-menu"
+    },
+    {
       "title": "Settings",
       "icon": "cogs",
       "items": [
         { "title": "General Settings", "icon": "cogs", "link": "settings.php" },
-        { "title": "OAuth Settings", "icon": "envelope", "link": "oauth_settings.php"},
+        { "title": "OAuth Settings", "icon": "envelope", "link": "oauth_settings.php" },
         { "title": "Backup & Restore", "icon": "database", "link": "restore.php" },
         { "title": "System Logs", "icon": "file-alt", "link": "system_logs.php" },
-        { "title": "Audit Trail", "icon": "history", "link": "audit_trail.php" },
-        {"title": "Scheduler", "icon": "clock", "link": "scheduler.php"}
+        { "title": "Scheduler", "icon": "clock", "link": "scheduler.php" }
       ],
       "id": "settings-menu"
     },
@@ -77,10 +100,6 @@
       ],
       "id": "role-management-menu"
     },
-    {
-      "title": "Logout",
-      "icon": "sign-out-alt",
-      "link": "../../logout.php"
-    }
+    { "title": "Logout", "icon": "sign-out-alt", "link": "../logout.php" }
   ]
 }
