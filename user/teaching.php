@@ -191,7 +191,7 @@ if ($selectedExam) {
     <?php if ($exams): ?>
     <form class="school-form" method="get">
         <input type="hidden" name="class_id" value="<?= (int)$selectedClass ?>"><input type="hidden" name="section_id" value="<?= (int)$selectedSection ?>"><input type="hidden" name="date" value="<?= schoolEsc($date) ?>">
-        <div class="field"><label>Exam</label><select name="exam_id" onchange="this.form.submit()"><?php foreach ($exams as $e): $examId = (int)$e['id']; $examLabel = (string)$e['exam_name'] . ' — ' . ($e['class_name'] ?? '') . ' · ' . ($e['subject_name'] ?? ''); $examSelected = ((int)($selectedExam['id'] ?? 0) === $examId) ? ' selected' : ''; ?><option value="<?= htmlspecialchars($examId, ENT_QUOTES, 'UTF-8') ?>"<?= htmlspecialchars($examSelected, ENT_QUOTES, 'UTF-8') ?>><?= htmlspecialchars($examLabel, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label>Exam</label><select name="exam_id" onchange="this.form.submit()"><?php foreach ($exams as $e): $examId = (int)$e['id']; $examLabel = $e['exam_name'] . ' — ' . ($e['class_name'] ?? '') . ' · ' . ($e['subject_name'] ?? ''); $examSelected = ((int)($selectedExam['id'] ?? 0) === $examId) ? ' selected' : ''; ?><option value="<?= htmlspecialchars($examId, ENT_QUOTES, 'UTF-8') ?>"<?= htmlspecialchars($examSelected, ENT_QUOTES, 'UTF-8') ?>><?= htmlspecialchars($examLabel, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></div>
         <div class="field"><button class="school-btn" type="submit">Open Marks</button></div>
     </form>
     <?php endif; ?>

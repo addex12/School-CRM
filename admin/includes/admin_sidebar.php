@@ -149,6 +149,11 @@ $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
         <?php
         // Helper to render menu recursively with adugna-active class for current page
         if (!function_exists('adugna_renderSidebarMenu')) {
+            /**
+             * Render sidebar menu items recursively.
+             *
+             * @param array<int, array<string, mixed>> $items Menu items from sidebar_config.json.
+             */
             function adugna_renderSidebarMenu($items) {
                 $currentPage = basename($_SERVER['PHP_SELF']);
                 foreach ($items as $item) {

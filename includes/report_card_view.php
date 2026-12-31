@@ -35,8 +35,8 @@ $reportEmptyMessage = (string)($reportEmptyMessage ?? 'No report card data is av
                 <?php foreach ($reportStudents as $studentOption): ?>
                     <?php
                     $optionId = (int)$studentOption['student_id'];
-                    $optionClass = trim((string)($studentOption['class_name'] ?? '') . ' ' . (string)($studentOption['section_name'] ?? ''));
-                    $optionLabel = (string)$studentOption['username'] . ($optionClass !== '' ? ' — ' . $optionClass : '');
+                    $optionClass = trim(($studentOption['class_name'] ?? '') . ' ' . ($studentOption['section_name'] ?? ''));
+                    $optionLabel = $studentOption['username'] . ($optionClass !== '' ? ' — ' . $optionClass : '');
                     ?>
                     <option value="<?= (int)$optionId ?>"<?php if ($optionId === $reportStudentId): ?> selected<?php endif; ?>><?= htmlspecialchars($optionLabel, ENT_QUOTES, 'UTF-8') ?></option>
                 <?php endforeach; ?>
@@ -86,7 +86,7 @@ $reportYear = (string)($report['filters']['year'] ?? '');
 $reportTerm = (string)($report['filters']['term'] ?? '');
 $termLabel = reportCardTermLabel($reportTerm);
 $studentName = trim((string)($student['username'] ?? '')) ?: 'Student';
-$classLabel = trim((string)($student['class_name'] ?? '') . ' ' . (string)($student['section_name'] ?? ''));
+$classLabel = trim(($student['class_name'] ?? '') . ' ' . ($student['section_name'] ?? ''));
 $resultCount = count($report['results']);
 $failedCount = count($analysis['failed_exams']);
 $passedCount = $resultCount - $failedCount;

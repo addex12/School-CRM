@@ -560,7 +560,7 @@ function appUpdateDetectArchivePrefix(array $rawEntries): string
     if (count($firstSegments) !== 1) {
         return '';
     }
-    $prefix = (string)array_key_first($firstSegments) . '/';
+    $prefix = array_key_first($firstSegments) . '/';
     $hasExpected = false;
     foreach ($rawEntries as $entry) {
         if (!str_starts_with($entry['safe'], $prefix)) {
@@ -678,37 +678,33 @@ function appUpdateDownloadArchive(array $settings, string $sha, string $target):
 }
 
 /**
- * Compare the extracted release against the installed files.
+ * Whether an extracted source file matches the installed destination file.
+ */
+function appUpdateFilesMatch(string $source, string $destination): bool
+{
+    if (!is_file($destination)) {
+        return false;
+    }
+    $destinationSize = filesize($destination);
+    $sourceSize = filesize($source);
+    if ($destinationSize === false || $sourceSize === false || $destinationSize !== $sourceSize) {
+        return false;
+    }
+    $destinationHash = sha1_file($destination);
+    $sourceHash = sha1_file($source);
+    return $destinationHash !== false && $sourceHash !== false && $destinationHash === $sourceHash;
+}
+
+/**
+ * Find repository files from the previous manifest that no longer exist in the update.
  *
  * @param array<string, string> $entries
  * @param array<int, string> $previousManifest
- * @return array{copy: array<string, array{type: string, source: string}>, delete: array<int, string>}
+ * @return array<int, string>
  */
-function appUpdatePlanChanges(string $root, array $entries, array $previousManifest): array
+function appUpdateRemovedFiles(string $root, array $entries, array $previousManifest): array
 {
-    $copy = [];
     $delete = [];
-    foreach ($entries as $relative => $source) {
-        $safe = appUpdateSafePath($relative);
-        if ($safe === null) {
-            continue;
-        }
-        $destination = $root . '/' . $safe;
-        $type = is_file($destination) ? 'overwrite' : 'new';
-        $same = false;
-        if ($type === 'overwrite') {
-            $destSize = filesize($destination);
-            $srcSize = filesize($source);
-            if ($destSize !== false && $srcSize !== false && $destSize === $srcSize) {
-                $destHash = sha1_file($destination);
-                $sourceHash = sha1_file($source);
-                $same = ($destHash !== false && $sourceHash !== false && $destHash === $sourceHash);
-            }
-        }
-        if (!$same) {
-            $copy[$safe] = ['type' => $type, 'source' => $source];
-        }
-    }
     foreach ($previousManifest as $relative) {
         $safe = appUpdateSafePath($relative);
         if ($safe === null || isset($entries[$safe]) || appUpdateIsExcludedPath($safe)) {
@@ -718,7 +714,31 @@ function appUpdatePlanChanges(string $root, array $entries, array $previousManif
             $delete[] = $safe;
         }
     }
-    return ['copy' => $copy, 'delete' => $delete];
+    return $delete;
+}
+
+/**
+ * Compare the extracted release against the installed files.
+ *
+ * @param array<string, string> $entries
+ * @param array<int, string> $previousManifest
+ * @return array{copy: array<string, array{type: string, source: string}>, delete: array<int, string>}
+ */
+function appUpdatePlanChanges(string $root, array $entries, array $previousManifest): array
+{
+    $copy = [];
+    foreach ($entries as $relative => $source) {
+        $safe = appUpdateSafePath($relative);
+        if ($safe === null) {
+            continue;
+        }
+        $destination = $root . '/' . $safe;
+        $type = is_file($destination) ? 'overwrite' : 'new';
+        if ($type === 'new' || !appUpdateFilesMatch($source, $destination)) {
+            $copy[$safe] = ['type' => $type, 'source' => $source];
+        }
+    }
+    return ['copy' => $copy, 'delete' => appUpdateRemovedFiles($root, $entries, $previousManifest)];
 }
 
 /**
@@ -1166,7 +1186,7 @@ function appUpdateApply(string $root, ?int $adminUserId = null): array
     if (!defined('SCHOOL_SETUP_ENGINE')) {
         define('SCHOOL_SETUP_ENGINE', true);
     }
-    require_once $root . '/includes/setup_engine.php';
+    require_once __DIR__ . '/setup_engine.php';
 
     $settings = appUpdateSettings();
     $local = appUpdateLocalBuild($root);

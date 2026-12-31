@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $result = appUpdateApply($root, (int)($_SESSION['user_id'] ?? 0));
             if (!empty($result['up_to_date'])) {
-                $_SESSION['success'] = (string)$result['message'];
+                $_SESSION['success'] = $result['message'];
             } else {
                 $summary = 'School CRM updated to ' . (string)($result['to']['short'] ?? 'latest') . '.';
                 if (!empty($result['files_updated'])) {
@@ -36,11 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $summary .= ' ' . (int)$result['files_deleted'] . ' obsolete file(s) removed.';
                 }
                 if (!empty($result['backup_path'])) {
-                    $summary .= ' Rollback backup: ' . (string)$result['backup_path'] . '.';
+                    $summary .= ' Rollback backup: ' . $result['backup_path'] . '.';
                 }
                 $_SESSION['success'] = $summary;
             }
-            schoolLogAction($pdo, 'System updated', 'Applied GitHub update to ' . (string)($result['to']['short'] ?? 'latest'));
+            schoolLogAction($pdo, 'System updated', 'Applied GitHub update to ' . ($result['to']['short'] ?? 'latest'));
         } catch (Throwable $e) {
             $_SESSION['error'] = 'Update failed: ' . $e->getMessage();
             schoolLogAction($pdo, 'System update failed', appUpdateTruncate($e->getMessage(), 300));
@@ -53,8 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['check'])) {
     try {
         $freshCheck = appUpdateCheck($root, true);
-        if ((string)($freshCheck['error'] ?? '') !== '') {
-            $_SESSION['error'] = 'Update check failed: ' . (string)$freshCheck['error'];
+        $freshError = $freshCheck['error'] ?? '';
+        if ($freshError !== '') {
+            $_SESSION['error'] = 'Update check failed: ' . $freshError;
         } else {
             $_SESSION['success'] = 'GitHub was checked for updates.';
         }
@@ -74,7 +75,7 @@ $localUnknown = (bool)$check['local_unknown'];
 $checkError = (string)($check['error'] ?? '');
 $commitUrl = (string)($latest['url'] ?? '');
 if ($commitUrl === '' || !preg_match('#^https://github\.com/#', $commitUrl)) {
-    $commitUrl = 'https://github.com/' . (string)$check['repo'] . '/commit/' . (string)($latest['sha'] ?? '');
+    $commitUrl = 'https://github.com/' . $check['repo'] . '/commit/' . ($latest['sha'] ?? '');
 }
 ?>
 <!DOCTYPE html>

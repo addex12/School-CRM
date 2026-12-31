@@ -683,8 +683,8 @@ function reportCardPeriodLabel(array $filters): string {
  */
 function reportCardOverviewNarrative(array $report): string {
     $student = $report['student'];
-    $name = trim((string)($student['username'] ?? '')) ?: 'The student';
-    $classLabel = trim((string)($student['class_name'] ?? '') . ' ' . (string)($student['section_name'] ?? ''));
+    $name = trim($student['username'] ?? '') ?: 'The student';
+    $classLabel = trim(($student['class_name'] ?? '') . ' ' . ($student['section_name'] ?? ''));
     $classText = $classLabel !== '' ? ' in ' . $classLabel : '';
     $period = reportCardPeriodLabel($report['filters']);
     $resultCount = count($report['results']);
@@ -1205,7 +1205,7 @@ function reportCardCsvOverviewRows(array $report): array {
     $filters = $report['filters'];
     $ranking = $report['ranking'];
     $attendance = $report['attendance'];
-    $classLabel = trim((string)($student['class_name'] ?? '') . ' ' . (string)($student['section_name'] ?? ''));
+    $classLabel = trim(($student['class_name'] ?? '') . ' ' . ($student['section_name'] ?? ''));
     $rows = [
         ['Report Card'],
         ['Student', (string)($student['username'] ?? '')],
