@@ -23,7 +23,7 @@
         "guzzlehttp/guzzle": "^7.5",
         "symfony/var-dumper": "^8.2",
         "monolog/monolog": "^3.4",
-        "league/oauth2-google": "^4.0",
+        "league/oauth2-google": "^5.0",
         "league/oauth2-facebook": "^2.2",
         "happyr/linkedin-api-client": "^0.2.2",
         "cboden/ratchet": "^0.4.4",
