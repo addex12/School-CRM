@@ -18,7 +18,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: school_crm
+          MYSQL_DATABASE: school_crm_demo_ci
           MYSQL_USER: schoolcrm
           MYSQL_PASSWORD: schoolcrm
         ports:
@@ -90,6 +90,12 @@ jobs:
             admin/report_card.php \
             user/report_card.php \
             assets/css/report-card.css \
+            includes/demo_data_engine.php \
+            includes/demo_crm_engine.php \
+            admin/sample_data.php \
+            scripts/seed_demo_data.php \
+            tests/demo_data_test.php \
+            tests/demo_data_db_test.php \
             tests/update_engine_test.php \
             tests/report_card_test.php \
             user/results.php \
@@ -125,6 +131,10 @@ jobs:
           grep -Fq 'build-info.txt' scripts/package_release.sh
           grep -Fq 'build-manifest.txt' scripts/package_release.sh
           grep -Fq 'UPDATE_REPO' .env.example
+          grep -Fq '"title": "Sample Data"' admin/includes/sidebar_config.json
+          grep -Fq 'sample_data.php' admin/includes/sidebar_config.json
+          grep -Fq 'demo_data_engine.php' admin/sample_data.php
+          grep -Fq 'demoDataSeed' scripts/seed_demo_data.php
           bash -n scripts/package_release.sh
           test -x scripts/package_release.sh
 
@@ -133,12 +143,13 @@ jobs:
           php tests/setup_engine_test.php
           php tests/update_engine_test.php
           php tests/report_card_test.php
+          php tests/demo_data_test.php
 
       - name: Test one-step installer against MySQL
         env:
           DB_HOST: 127.0.0.1
           DB_PORT: "3306"
-          DB_NAME: school_crm
+          DB_NAME: school_crm_demo_ci
           DB_USER: schoolcrm
           DB_PASS: schoolcrm
           ADMIN_USERNAME: ciadmin
@@ -178,3 +189,81 @@ jobs:
           curl -fsS -b /tmp/ci-cookies.txt -o /tmp/ci-report-card.html http://127.0.0.1:8099/admin/report_card.php
           grep -q 'Student Report Cards' /tmp/ci-report-card.html
           echo "Installer, report card and login integration test passed."
+
+      - name: Test full sample-data loader (CLI, web, demo report cards)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: school_crm_demo_ci
+          DB_USER: schoolcrm
+          DB_PASS: schoolcrm
+          DEMO_DATA_ENABLED: "1"
+          DEMO_DATABASE_NAME: school_crm_demo_ci
+        run: |
+          set -euo pipefail
+          export DEMO_DATA_PASSWORD="$(php -r 'echo bin2hex(random_bytes(24));')"
+          php tests/demo_data_db_test.php
+          php scripts/seed_demo_data.php > /tmp/sample-cli.log
+          grep -q 'Demo students: *60' /tmp/sample-cli.log
+          grep -q 'Added this run:' /tmp/sample-cli.log
+          grep -q 'Quick sign-in accounts' /tmp/sample-cli.log
+          php -S 127.0.0.1:8100 -t . > /tmp/php-sample.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 1
+          curl -fsS -c /tmp/sample-cookies.txt -b /tmp/sample-cookies.txt -L \
+            -d 'username=ciadmin&password=CiSetupPassword123' \
+            -o /tmp/sample-login.html http://127.0.0.1:8100/login.php
+          grep -q 'Admin Dashboard' /tmp/sample-login.html
+          curl -fsS -b /tmp/sample-cookies.txt -o /tmp/sample-page.html http://127.0.0.1:8100/admin/sample_data.php
+          grep -q 'Demo sign-in accounts' /tmp/sample-page.html
+          grep -q 'Add or complete sample data' /tmp/sample-page.html
+          grep -q 'Sample Data' /tmp/sample-page.html
+          TOKEN=$(grep -o 'name="csrf_token" value="[^"]*"' /tmp/sample-page.html | head -1 | sed -E 's/.*value="([^"]*)"/\1/')
+          test -n "$TOKEN"
+          curl -fsS -b /tmp/sample-cookies.txt -c /tmp/sample-cookies.txt \
+            -o /tmp/sample-post-body.html \
+            -w '%{http_code} %{redirect_url}\n' \
+            -X POST http://127.0.0.1:8100/admin/sample_data.php \
+            --data-urlencode 'action=seed' --data-urlencode "csrf_token=$TOKEN" > /tmp/sample-post.txt
+          grep -q '^302 ' /tmp/sample-post.txt
+          curl -fsS -b /tmp/sample-cookies.txt -o /tmp/sample-page2.html http://127.0.0.1:8100/admin/sample_data.php
+          grep -q 'Last load' /tmp/sample-page2.html
+          grep -q 'Nothing new was needed' /tmp/sample-page2.html
+          for url in admin/dashboard.php admin/messages.php admin/surveys.php admin/all_responses.php \
+                     admin/support_tickets.php admin/feedback_mgmt.php admin/events.php admin/announcements.php \
+                     admin/audit_log.php admin/system_logs.php admin/knowledge_base.php admin/active_users.php; do
+            curl -fsS -b /tmp/sample-cookies.txt -o "/tmp/sample-$(basename "$url" .php).html" "http://127.0.0.1:8100/$url"
+          done
+          grep -q 'Recent Activity Log' /tmp/sample-dashboard.html
+          grep -q 'Parent Satisfaction Survey' /tmp/sample-surveys.html
+          grep -q 'Fee receipt not showing in the parent portal' /tmp/sample-support_tickets.html
+          grep -q 'Annual Sports Day' /tmp/sample-events.html
+          PARENT_USER=$(php -r 'require "includes/config.php"; require "includes/demo_data_engine.php"; $u = ""; foreach (demoDataKeyAccounts(db()) as $a) { if (strpos($a["email"], "parent1@") === 0) { $u = $a["username"]; } } echo $u;')
+          TEACHER_USER=$(php -r 'require "includes/config.php"; require "includes/demo_data_engine.php"; $u = ""; foreach (demoDataKeyAccounts(db()) as $a) { if (strpos($a["email"], "teacher1@") === 0) { $u = $a["username"]; } } echo $u;')
+          test -n "$PARENT_USER"
+          test -n "$TEACHER_USER"
+          curl -fsS -c /tmp/parent-cookies.txt -b /tmp/parent-cookies.txt -L \
+            --data-urlencode "username=$PARENT_USER" --data-urlencode "password=$DEMO_DATA_PASSWORD" \
+            -o /tmp/parent-login.html http://127.0.0.1:8100/login.php
+          curl -fsS -b /tmp/parent-cookies.txt -o /tmp/parent-report.html http://127.0.0.1:8100/user/report_card.php
+          grep -q 'Student Report Card' /tmp/parent-report.html
+          grep -q 'Overall average' /tmp/parent-report.html
+          curl -fsS -b /tmp/parent-cookies.txt -o /tmp/parent-surveys.html http://127.0.0.1:8100/user/survey.php
+          grep -q 'Parent Satisfaction Survey' /tmp/parent-surveys.html
+          curl -fsS -c /tmp/teacher-cookies.txt -b /tmp/teacher-cookies.txt -L \
+            --data-urlencode "username=$TEACHER_USER" --data-urlencode "password=$DEMO_DATA_PASSWORD" \
+            -o /tmp/teacher-login.html http://127.0.0.1:8100/login.php
+          curl -fsS -b /tmp/teacher-cookies.txt -o /tmp/teacher-report.html http://127.0.0.1:8100/user/report_card.php
+          grep -q 'Student Report Card' /tmp/teacher-report.html
+          grep -q 'Overall average' /tmp/teacher-report.html
+          STUDENT41=$(php -r 'require "includes/config.php"; $s = db()->prepare("SELECT s.id FROM students s JOIN users u ON u.id = s.user_id WHERE u.email = ?"); $s->execute(["student41@school-crm.example.test"]); echo (int)$s->fetchColumn();')
+          test -n "$STUDENT41"
+          curl -fsS -b /tmp/sample-cookies.txt -o /tmp/admin-report.html "http://127.0.0.1:8100/admin/report_card.php?student_id=$STUDENT41"
+          grep -q 'Overall average' /tmp/admin-report.html
+          grep -q 'Information Technology' /tmp/admin-report.html
+          if grep -iE 'PHP (Fatal|Warning|Notice|Deprecated)|Uncaught' /tmp/php-sample.log; then
+            echo "PHP errors detected in the sample-data server log."
+            exit 1
+          fi
+          echo "Sample-data CLI, web loader and demo report card checks passed."

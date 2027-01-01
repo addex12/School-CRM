@@ -157,6 +157,9 @@ $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
             function adugna_renderSidebarMenu($items) {
                 $currentPage = basename($_SERVER['PHP_SELF']);
                 foreach ($items as $item) {
+                    if (($item['link'] ?? '') === 'sample_data.php' && getenv('DEMO_DATA_ENABLED') !== '1') {
+                        continue;
+                    }
                     $hasSub = isset($item['items']) && is_array($item['items']);
                     $icon = isset($item['icon']) ? 'fa-' . $item['icon'] : 'fa-circle';
                     $active = (isset($item['link']) && $currentPage === $item['link']) ? 'adugna-active' : '';

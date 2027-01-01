@@ -251,6 +251,16 @@ PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 SET @sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ticket_replies' AND COLUMN_NAME='is_read_by_user')=0,
   'ALTER TABLE `ticket_replies` ADD COLUMN `is_read_by_user` tinyint(1) NOT NULL DEFAULT 0','SELECT 1'));
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+-- Feedback rows could not be created because `feedback.id` had no key or
+-- AUTO_INCREMENT in the baseline schema. Add them when the table is safe to alter
+-- (fresh installs and clean existing data); skip if legacy duplicate ids exist.
+SET @sql = (SELECT IF(
+  (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='feedback' AND INDEX_NAME='PRIMARY')=0
+  AND (SELECT COUNT(*) FROM `feedback` WHERE `id` IS NULL OR `id`=0)=0
+  AND (SELECT COUNT(*) FROM (SELECT `id` FROM `feedback` GROUP BY `id` HAVING COUNT(*)>1) dup)=0,
+  'ALTER TABLE `feedback` MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (`id`)',
+  'SELECT 1'));
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
 -- Default academic structure (safe to re-run)
 INSERT IGNORE INTO `curriculums` (`name`, `description`) VALUES
