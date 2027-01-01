@@ -249,6 +249,17 @@ if ($previousEnabled === false) {
 } else {
     putenv('DEMO_DATA_ENABLED=' . $previousEnabled);
 }
+$previousProductionOverride = getenv('DEMO_DATA_ALLOW_PRODUCTION');
+putenv('DEMO_DATA_ALLOW_PRODUCTION=0');
+$productionOverrideDisabled = !demoDataProductionOverrideEnabled();
+putenv('DEMO_DATA_ALLOW_PRODUCTION=1');
+$checks['production requires a separate explicit override'] = $productionOverrideDisabled
+    && demoDataProductionOverrideEnabled();
+if ($previousProductionOverride === false) {
+    putenv('DEMO_DATA_ALLOW_PRODUCTION');
+} else {
+    putenv('DEMO_DATA_ALLOW_PRODUCTION=' . $previousProductionOverride);
+}
 $checks['demo email addresses use a reserved non-deliverable domain'] = demoDataEmailDomain() === 'school-crm.example.test';
 $trackedTables = demoDataTrackedTables();
 $checks['reset manifest covers the generated academic and CRM tables'] = count(array_unique($trackedTables)) === count($trackedTables)

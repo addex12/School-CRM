@@ -275,7 +275,7 @@ School-CRM/
 <details>
 <summary><b>🧪 Load Full Sample Data (Showcase Every Feature)</b></summary>
 
-School CRM ships an idempotent sample-data loader for a separate demonstration environment. It is disabled by default and must never be enabled against production or a database containing real school records.
+School CRM ships an idempotent sample-data loader, disabled by default. Use a separate demo database by default. Production seeding is blocked unless it is explicitly authorized and the additional `DEMO_DATA_ALLOW_PRODUCTION=1` override is set; it will add fictional records to the live system.
 
 **Dataset created**
 
@@ -289,11 +289,12 @@ School CRM ships an idempotent sample-data loader for a separate demonstration e
 
 **Safe setup and reset**
 
-1. Provision a separate demo database whose name contains a delimited `demo` segment, for example `school_crm_demo`.
-2. Configure that app instance to use only this database. Set `DEMO_DATA_ENABLED=1`, set `DEMO_DATABASE_NAME` to the exact database name, and set `DEMO_DATA_PASSWORD` to a unique password of at least 16 characters. Keep these values outside source control.
-3. Run `php scripts/seed_demo_data.php seed` or sign in as admin and use **Settings → Sample Data**. The admin page is available only when the explicit demo gate is configured.
-4. Verify with `php scripts/seed_demo_data.php verify` and inspect the dashboards/reports.
-5. Remove only tracked demo rows with `php scripts/seed_demo_data.php reset`. Untracked rows are left untouched.
+1. Choose the target: use a separate database whose name contains a delimited `demo` segment by default; use production only when explicitly authorized.
+2. Set `DEMO_DATA_ENABLED=1`, set `DEMO_DATABASE_NAME` to the exact connected database name, and set `DEMO_DATA_PASSWORD` to a unique password of at least 16 characters. Keep these values outside source control.
+3. If production seeding is explicitly authorized, set `DEMO_DATA_ALLOW_PRODUCTION=1` as a separate opt-in and keep `DEMO_DATABASE_NAME` equal to the exact production database name. This override should be temporary and must not be enabled by default.
+4. Run `php scripts/seed_demo_data.php seed` or sign in as admin and use **Settings → Sample Data**. The admin page is available only when the explicit gate is configured.
+5. Verify with `php scripts/seed_demo_data.php verify` and inspect the dashboards/reports.
+6. Remove only tracked demo rows with `php scripts/seed_demo_data.php reset`. Untracked rows are left untouched.
 
 **CLI commands**
 
@@ -303,7 +304,7 @@ php scripts/seed_demo_data.php verify
 php scripts/seed_demo_data.php reset
 ```
 
-The loader uses the shared engine (`includes/demo_data_engine.php` and `includes/demo_crm_engine.php`) and a manifest of inserted record IDs for cleanup. Existing marks, attendance, fee structures, and payments are not overwritten. Do not point the demo app at a production database.
+The loader uses the shared engine (`includes/demo_data_engine.php` and `includes/demo_crm_engine.php`) and a manifest of inserted record IDs for cleanup. Existing marks, attendance, fee structures, and payments are not overwritten. Do not point the demo app at production unless production seeding was explicitly authorized and the separate override is enabled.
 
 **Demo sign-in accounts**
 

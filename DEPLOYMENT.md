@@ -193,7 +193,7 @@ Useful flags:
 6. In **Admin → Backup**, create a backup and try downloading it; backups are served through an authenticated admin endpoint, not a public folder.
 7. Open **Students → Report Cards**, choose a student and confirm charts, analysis, **Print / Save PDF** and **Download CSV** work. Sign in as a student/parent/teacher in another browser (or window) and confirm they see **Report Card** in the portal nav scoped to their own/linked/assigned students.
 8. Open **Settings → System Updates** and click **Check now**. A configured repository should report the latest commit and offer **Update now** when it differs; the admin popup appears on other admin pages when an update is available.
-9. Optional: prepare a separate demo database and follow section 9 to load the showcase dataset. Never enable the demo loader against production.
+9. Optional: prepare a separate demo database and follow section 9 to load the showcase dataset. Production seeding requires a separate explicit override and authorization.
 
 ---
 
@@ -299,8 +299,8 @@ schema changes in a new migration file instead of changing `db.sql` alone.
 ## 9. Load full sample data (showcase every feature)
 
 The sample-data loader is optional and is **not run automatically** by the
-installer or updater. It is intended only for a separate demonstration
-database, not for staging or production databases containing real school data.
+installer or updater. Use a separate demonstration database by default.
+Production seeding requires a separate explicit override and authorization.
 
 ### Before you start
 
@@ -310,8 +310,10 @@ database, not for staging or production databases containing real school data.
 - The loader is disabled by default. It requires `DEMO_DATA_ENABLED=1`, an
   exact `DEMO_DATABASE_NAME` match, a database name with a delimited `demo`
   segment, and a unique `DEMO_DATA_PASSWORD` of at least 16 characters.
-- Configure a separate database and app instance first. Never enable the
-  loader against a production database or real school data.
+- Configure a separate database and app instance by default. Production
+  seeding is blocked unless it is explicitly authorized and
+  `DEMO_DATA_ALLOW_PRODUCTION=1` is deliberately set in addition to the exact
+  database-name match.
 - The loader is idempotent and avoids overwriting existing marks, attendance,
   fee structures and payments. `reset` removes only rows recorded in its
   generated-record manifest; unrelated rows are not targeted.
@@ -323,20 +325,24 @@ database, not for staging or production databases containing real school data.
 
 ### Setup, load, verify and reset
 
-1. Create a separate demo database, for example `school_crm_demo`, and point a
-   dedicated School CRM app instance at it.
-2. Set `DEMO_DATA_ENABLED=1`, `DEMO_DATABASE_NAME=school_crm_demo`, and a
-   unique `DEMO_DATA_PASSWORD` (at least 16 characters) in that demo app's
-   environment. Keep secrets out of source control.
-3. Load data via the admin **Settings → Sample Data** page or CLI:
+1. Use a separate demo database by default, for example `school_crm_demo`.
+   Production is a supported target only when explicitly authorized.
+2. Set `DEMO_DATA_ENABLED=1`, set `DEMO_DATABASE_NAME` to the exact database
+   connected to the app, and set a unique `DEMO_DATA_PASSWORD` (at least 16
+   characters). Keep secrets out of source control.
+3. If production seeding has been explicitly authorized, additionally set
+   `DEMO_DATA_ALLOW_PRODUCTION=1` and set `DEMO_DATABASE_NAME` to the exact
+   production database name. This intentionally allows fictional records into
+   the live app; keep the override disabled otherwise.
+4. Load data via the admin **Settings → Sample Data** page or CLI:
 
 ```bash
 php scripts/seed_demo_data.php seed
 ```
 
-4. Verify counts with `php scripts/seed_demo_data.php verify`, then inspect
+5. Verify counts with `php scripts/seed_demo_data.php verify`, then inspect
    dashboards, filters and report cards.
-5. To clean up the demo dataset, run `php scripts/seed_demo_data.php reset`.
+6. To clean up the demo dataset, run `php scripts/seed_demo_data.php reset`.
    Only manifest-tracked generated rows are deleted.
 
 ### What gets created
