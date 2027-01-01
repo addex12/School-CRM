@@ -21,6 +21,7 @@ try {
 }
 
 $pageTitle = 'Sample Data';
+$productionOverride = demoDataProductionOverrideEnabled();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'seed') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
@@ -148,7 +149,7 @@ details.sd-details[open] summary { margin-bottom: .5rem; }
         <h1><i class="fas fa-flask"></i> Sample Data</h1>
         <p>Load a complete demonstration school to showcase every module: students, teachers, parents, subjects, marks across terms, attendance, fees and CRM content.</p>
     </div>
-    <form method="post" class="school-actions" onsubmit="return confirm('Add any missing demo data in this separately configured demonstration database?');">
+    <form method="post" class="school-actions" onsubmit="return confirm('Add missing fictional records to the configured demo database or explicitly authorized production database?');">
         <input type="hidden" name="action" value="seed">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
         <button class="school-btn" type="submit"><i class="fas fa-bolt"></i> Add or complete sample data</button>
@@ -205,10 +206,13 @@ details.sd-details[open] summary { margin-bottom: .5rem; }
         <p class="school-muted">Dataset footprint: <?= (int)$plan['students'] ?> students (<?= (int)$plan['students_per_grade'] ?> per grade across <?= (int)$plan['grades'] ?> grades), <?= (int)$plan['teachers'] ?> teachers, <?= (int)$plan['parents'] ?> parents, <?= (int)$plan['subjects'] ?> subjects × <?= (int)$plan['terms'] ?> terms, <?= (int)$plan['exams'] ?> exams and <?= (int)$plan['exam_results'] ?> results.</p>
     </div>
     <div class="school-card">
-        <h2><i class="fas fa-shield-halved"></i> Demo environment only</h2>
+        <h2><i class="fas fa-shield-halved"></i> Target safety</h2>
         <div class="sd-note">
-            <strong>Use only with a separate demonstration database.</strong> This page is available only when the explicit demo gate and exact database-name match are configured. Never enable it against production or real school data.
+            <strong>Use a separate demonstration database by default.</strong> Production loading also requires <code>DEMO_DATA_ALLOW_PRODUCTION=1</code> and the exact database-name match.
         </div>
+        <?php if ($productionOverride): ?>
+            <p class="school-muted" style="color:#b91c1c;font-weight:700">Production seeding override is enabled. Loading data will add fictional records to this configured database.</p>
+        <?php endif; ?>
         <ul style="margin:.8rem 0 0 1.1rem; line-height: 1.65">
             <li>Demo accounts use emails ending in <code>@<?= htmlspecialchars(demoDataEmailDomain(), ENT_QUOTES, 'UTF-8') ?></code>.</li>
             <li>Demo accounts use the password configured only in the demo environment; this page never displays it.</li>

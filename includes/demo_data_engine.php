@@ -41,14 +41,21 @@ if (!function_exists('demoDataAssertDemoEnvironment')) {
         return getenv('DEMO_DATA_ENABLED') === '1';
     }
 
+    function demoDataProductionOverrideEnabled(): bool {
+        return getenv('DEMO_DATA_ALLOW_PRODUCTION') === '1';
+    }
+
     function demoDataAssertDemoEnvironment(PDO $pdo, bool $requirePassword = true): void {
         if (!demoDataIsEnabled()) {
-            throw new RuntimeException('Sample-data loading is disabled. Enable it only in a separate demo environment.');
+            throw new RuntimeException('Sample-data loading is disabled. Explicitly enable it only for an authorized target.');
         }
 
         $expectedDatabase = trim((string)getenv('DEMO_DATABASE_NAME'));
-        if ($expectedDatabase === '' || !preg_match('/(?:^|[_-])demo(?:$|[_-])/i', $expectedDatabase)) {
-            throw new RuntimeException('DEMO_DATABASE_NAME must identify a separate demo database.');
+        $isDemoDatabase = preg_match('/(?:^|[_-])demo(?:$|[_-])/i', $expectedDatabase) === 1;
+        if ($expectedDatabase === '' || (!$isDemoDatabase && !demoDataProductionOverrideEnabled())) {
+            throw new RuntimeException(
+                'DEMO_DATABASE_NAME must identify a demo database. For an explicitly authorized production seed, also set DEMO_DATA_ALLOW_PRODUCTION=1.'
+            );
         }
 
         $actualDatabase = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
