@@ -3,6 +3,7 @@
    surveys, tickets, messages, feedback, reports, audit/backup and role portals. */
 
 const STORAGE_KEY = 'school_crm_demo_v2';
+const SEED_VERSION = 2;
 const ROLES = ['Admin', 'Teacher', 'Student', 'Parent'];
 const STUDENT_STATUS = ['Active', 'Inactive', 'Graduated', 'Transferred'];
 const USER_STATUS = ['Active', 'Inactive'];
@@ -68,50 +69,119 @@ function defaultUpdateState() {
     ]
   };
 }
-function ensureStateShape() {
-  if (!state.update || typeof state.update !== 'object') state.update = defaultUpdateState();
+function ensureStateShape(target) {
+  const st = target || state;
+  if (!st.update || typeof st.update !== 'object') st.update = defaultUpdateState();
   const defaults = defaultUpdateState();
   Object.keys(defaults).forEach(key => {
-    if (state.update[key] === undefined || (state.update[key] === null && key !== 'checkedAt')) state.update[key] = defaults[key];
+    if (st.update[key] === undefined || (st.update[key] === null && key !== 'checkedAt')) st.update[key] = defaults[key];
   });
-  if (!Array.isArray(state.update.history)) state.update.history = defaults.history;
+  if (!Array.isArray(st.update.history)) st.update.history = defaults.history;
+  if (!Array.isArray(st.notifications)) st.notifications = [];
+  if (!Array.isArray(st.bulkEmails)) st.bulkEmails = [];
+}
+function migrateStateIfNeeded(loaded) {
+  if (!loaded || Number(loaded.seedVersion) === SEED_VERSION) return { state: loaded, migrated: false };
+  const fresh = seedState();
+  if (loaded.update && typeof loaded.update === 'object') fresh.update = loaded.update;
+  fresh.role = ROLES.includes(loaded.role) ? loaded.role : 'Admin';
+  fresh.tab = typeof loaded.tab === 'string' && loaded.tab ? loaded.tab : 'dashboard';
+  ensureStateShape(fresh);
+  fresh.audit.unshift({
+    id: fresh.audit.reduce((max, entry) => Math.max(max, Number(entry.id) || 0), 0) + 1,
+    time: new Date().toISOString(),
+    user: 'System',
+    role: 'Admin',
+    action: 'Demo dataset upgraded',
+    detail: `Migrated legacy demo state to the full showcase dataset (${fresh.students.length} students, ${fresh.subjects.length} subjects, ${fresh.exams.length} exams, ${fresh.results.length} results)`
+  });
+  return { state: fresh, migrated: true };
 }
 
 function seedState() {
-  const users = [
-    { id: 1, name: 'Adugna Gizaw', email: 'admin@school.edu', role: 'Admin', status: 'Active', dept: 'Administration' },
-    { id: 2, name: 'Selamawit Bekele', email: 'selam.b@school.edu', role: 'Teacher', status: 'Active', dept: 'Mathematics' },
-    { id: 3, name: 'Dawit Tadesse', email: 'dawit.t@school.edu', role: 'Teacher', status: 'Active', dept: 'Physics' },
-    { id: 4, name: 'Hanna Tesfaye', email: 'hanna.t@school.edu', role: 'Student', status: 'Active', dept: 'Grade 11-A' },
-    { id: 5, name: 'Yonas Girma', email: 'yonas.g@school.edu', role: 'Student', status: 'Active', dept: 'Grade 10-B' },
-    { id: 6, name: 'Mekdes Alemu', email: 'mekdes.a@school.edu', role: 'Parent', status: 'Active', dept: 'Guardian' },
-    { id: 7, name: 'Samuel Alemu', email: 'samuel.a@school.edu', role: 'Student', status: 'Active', dept: 'Grade 9-A' },
-    { id: 8, name: 'Tsegaye Tesfaye', email: 'tsegaye.t@school.edu', role: 'Parent', status: 'Active', dept: 'Guardian' },
-    { id: 9, name: 'Mariam Bekele', email: 'mariam.b@school.edu', role: 'Student', status: 'Active', dept: 'Grade 9-B' },
-    { id: 10, name: 'Daniel Tesfaye', email: 'daniel.t@school.edu', role: 'Student', status: 'Active', dept: 'Grade 12-A' },
-    { id: 11, name: 'Abebe Kebede', email: 'abebe.k@school.edu', role: 'Teacher', status: 'Active', dept: 'English' },
-    { id: 12, name: 'Genet Assefa', email: 'genet.a@school.edu', role: 'Teacher', status: 'Active', dept: 'Chemistry' },
-    { id: 13, name: 'Ruth Girma', email: 'ruth.g@school.edu', role: 'Student', status: 'Active', dept: 'Grade 10-A' },
-    { id: 14, name: 'Dawit Haile', email: 'dawit.h@school.edu', role: 'Student', status: 'Inactive', dept: 'Grade 12-B' }
-  ];
+  const year = '2026/2027';
+  const termNames = ['Term 1', 'Term 2', 'Term 3'];
+  const today = todayISO();
+
+  /* Deterministic helpers so the sample data is identical on every reset. */
+  const hash = (seed) => {
+    let x = (Number(seed) ^ 0x9e3779b9) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  };
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const round1Local = (value) => Math.round(value * 10) / 10;
+  const isoAt = (daysAgo, hour, minute) => {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    d.setHours(hour == null ? 9 : hour, minute || 0, 0, 0);
+    if (d.getTime() > Date.now() - 60000) d.setTime(Date.now() - 60000 - (minute || 0) * 1000);
+    return d.toISOString();
+  };
+  const usedEmails = new Set(['admin@school.edu', 'selam.b@school.edu', 'dawit.t@school.edu', 'abebe.k@school.edu', 'genet.a@school.edu', 'hanna.t@school.edu', 'yonas.g@school.edu', 'samuel.a@school.edu', 'mariam.b@school.edu', 'daniel.t@school.edu', 'ruth.g@school.edu', 'dawit.h@school.edu', 'mekdes.a@school.edu', 'tsegaye.t@school.edu']);
+  const uniqEmail = (first, last) => {
+    const base = (first + '.' + last).toLowerCase().replace(/[^a-z0-9.]+/g, '');
+    let email = base + '@school.edu';
+    let n = 2;
+    while (usedEmails.has(email)) { email = base + n + '@school.edu'; n++; }
+    usedEmails.add(email);
+    return email;
+  };
+
+  /* ---------- curriculums, classes & grade levels ---------- */
   const curriculums = [
     { id: 1, name: 'National Curriculum', levels: ['Kindergarten', 'Primary', 'Secondary', 'High School'], description: 'Ethiopian national school curriculum' },
     { id: 2, name: 'STEM Track', levels: ['Grades 9-12'], description: 'Science, Technology, Engineering and Mathematics track' },
     { id: 3, name: 'Social Science', levels: ['Grades 9-12'], description: 'Social science track' }
   ];
-  const classes = [
-    { id: 1, name: 'Grade 9', curriculum: 'National Curriculum', level: 'High School', sections: ['A', 'B', 'C'] },
-    { id: 2, name: 'Grade 10', curriculum: 'National Curriculum', level: 'High School', sections: ['A', 'B'] },
-    { id: 3, name: 'Grade 11', curriculum: 'National Curriculum', level: 'High School', sections: ['A', 'B'] },
-    { id: 4, name: 'Grade 12', curriculum: 'National Curriculum', level: 'High School', sections: ['A', 'B'] },
-    { id: 5, name: 'Grade 8', curriculum: 'National Curriculum', level: 'Secondary', sections: ['A', 'B'] }
+  const classes = [];
+  for (let grade = 1; grade <= 12; grade++) {
+    classes.push({
+      id: grade,
+      name: 'Grade ' + grade,
+      curriculum: 'National Curriculum',
+      level: grade <= 6 ? 'Primary' : grade <= 8 ? 'Secondary' : 'High School',
+      sections: grade >= 9 ? ['A', 'B', 'C'] : ['A', 'B']
+    });
+  }
+  const gradeNames = classes.map(c => c.name);
+
+  /* ---------- 12 subject teachers (one per subject in every grade) ---------- */
+  const teacherSeed = [
+    [1, 2, 'Selamawit Bekele', 'selam.b@school.edu', 'BSc Mathematics', 'Mathematics', '+251911000001'],
+    [2, 3, 'Dawit Tadesse', 'dawit.t@school.edu', 'BSc Physics', 'Physics', '+251911000002'],
+    [3, 11, 'Abebe Kebede', 'abebe.k@school.edu', 'BA English Language & Literature', 'English', '+251911000003'],
+    [4, 12, 'Genet Assefa', 'genet.a@school.edu', 'MSc Chemistry', 'Chemistry', '+251911000004'],
+    [5, 15, 'Tigist Haile', 'tigist.h@school.edu', 'BSc Biology', 'Biology', '+251911000005'],
+    [6, 16, 'Yohannes Mekonnen', 'yohannes.m@school.edu', 'BSc Computer Science', 'Information Technology', '+251911000006'],
+    [7, 17, 'Hiwot Alemayehu', 'hiwot.a@school.edu', 'BA Political Science & Civics', 'Civic Education', '+251911000007'],
+    [8, 18, 'Bekele Desta', 'bekele.d@school.edu', 'BSc Geography & Environmental Studies', 'Geography', '+251911000008'],
+    [9, 19, 'Marta Gebre', 'marta.g@school.edu', 'BA History', 'History', '+251911000009'],
+    [10, 20, 'Tesfaye Lemma', 'tesfaye.l@school.edu', 'BA Amharic Language & Literature', 'Amharic', '+251911000010'],
+    [11, 21, 'Kalkidan Tesema', 'kalkidan.t@school.edu', 'BSc Sport Science', 'Physical Education', '+251911000011'],
+    [12, 22, 'Nahom Asrat', 'nahom.a@school.edu', 'MBA', 'Business', '+251911000012']
   ];
-  const teachers = [
-    { id: 1, userId: 2, name: 'Selamawit Bekele', email: 'selam.b@school.edu', qualification: 'BSc Mathematics', subject: 'Mathematics', phone: '+251911000001', status: 'Active' },
-    { id: 2, userId: 3, name: 'Dawit Tadesse', email: 'dawit.t@school.edu', qualification: 'BSc Physics', subject: 'Physics', phone: '+251911000002', status: 'Active' },
-    { id: 3, userId: 11, name: 'Abebe Kebede', email: 'abebe.k@school.edu', qualification: 'BA English', subject: 'English', phone: '+251911000003', status: 'Active' },
-    { id: 4, userId: 12, name: 'Genet Assefa', email: 'genet.a@school.edu', qualification: 'MSc Chemistry', subject: 'Chemistry', phone: '+251911000004', status: 'Active' }
+  const teachers = teacherSeed.map(([id, userId, name, email, qualification, subject, phone]) => ({ id, userId, name, email, qualification, subject, phone, status: 'Active' }));
+
+  /* ---------- all 12 subjects for every grade level ---------- */
+  const subjectSeed = [
+    [1, 'Mathematics', 'MATH', 'Mathematics, algebra, geometry and statistics'],
+    [2, 'Physics', 'PHY', 'Physics and experimental science'],
+    [3, 'English', 'ENG', 'English language and literature'],
+    [4, 'Chemistry', 'CHEM', 'Chemistry and laboratory practice'],
+    [5, 'Biology', 'BIO', 'Biology and life sciences'],
+    [6, 'Information Technology', 'IT', 'Computer and IT skills'],
+    [7, 'Civic Education', 'CIV', 'Civics and ethical education'],
+    [8, 'Geography', 'GEO', 'Geography and environmental studies'],
+    [9, 'History', 'HIS', 'History and heritage'],
+    [10, 'Amharic', 'AMH', 'Amharic language and literature'],
+    [11, 'Physical Education', 'PE', 'Physical education and sport'],
+    [12, 'Business', 'BUS', 'Business and entrepreneurship']
   ];
+  const subjects = subjectSeed.map(([id, name, code, description]) => ({ id, name, code, description, classes: gradeNames.slice(), teacherId: id }));
+
+  /* ---------- 60 students: 5 per Grade 1-12, sections populated ---------- */
   const students = [
     { id: 1, userId: 4, name: 'Hanna Tesfaye', email: 'hanna.t@school.edu', className: 'Grade 11', section: 'A', enrollmentNo: 'ENR-011', status: 'Active', gender: 'Female', dob: '2009-05-12', address: 'Addis Ababa' },
     { id: 2, userId: 5, name: 'Yonas Girma', email: 'yonas.g@school.edu', className: 'Grade 10', section: 'B', enrollmentNo: 'ENR-010', status: 'Active', gender: 'Male', dob: '2010-02-20', address: 'Addis Ababa' },
@@ -121,138 +191,513 @@ function seedState() {
     { id: 6, userId: 13, name: 'Ruth Girma', email: 'ruth.g@school.edu', className: 'Grade 10', section: 'A', enrollmentNo: 'ENR-014', status: 'Active', gender: 'Female', dob: '2010-04-28', address: 'Addis Ababa' },
     { id: 7, userId: 14, name: 'Dawit Haile', email: 'dawit.h@school.edu', className: 'Grade 12', section: 'B', enrollmentNo: 'ENR-007', status: 'Inactive', gender: 'Male', dob: '2008-06-11', address: 'Addis Ababa' }
   ];
+  const extraStudentNames = [
+    ['Abel', 'Tadesse', 'Male'], ['Bethel', 'Mekonnen', 'Female'], ['Nahom', 'Girma', 'Male'], ['Eden', 'Tesfaye', 'Female'], ['Yared', 'Bekele', 'Male'],
+    ['Selam', 'Haile', 'Female'], ['Kidus', 'Alemayehu', 'Male'], ['Rahel', 'Desta', 'Female'], ['Bereket', 'Assefa', 'Male'], ['Meklit', 'Tadesse', 'Female'],
+    ['Robel', 'Getachew', 'Male'], ['Hana', 'Yohannes', 'Female'], ['Fikru', 'Desta', 'Male'], ['Genet', 'Alemayehu', 'Female'], ['Solomon', 'Haile', 'Male'],
+    ['Mahlet', 'Assefa', 'Female'], ['Eyob', 'Mekonnen', 'Male'], ['Sara', 'Bekele', 'Female'], ['Mikias', 'Tadesse', 'Male'], ['Bethlehem', 'Girma', 'Female'],
+    ['Henok', 'Tesfaye', 'Male'], ['Tsion', 'Haile', 'Female'], ['Amare', 'Getachew', 'Male'], ['Lidya', 'Assefa', 'Female'], ['Dawit', 'Mekonnen', 'Male'],
+    ['Ruth', 'Alemayehu', 'Female'], ['Samrawit', 'Girma', 'Female'], ['Biniyam', 'Tesfaye', 'Male'], ['Kalkidan', 'Haile', 'Female'], ['Natnael', 'Bekele', 'Male'],
+    ['Zewditu', 'Assefa', 'Female'], ['Amanuel', 'Tadesse', 'Male'], ['Feven', 'Yohannes', 'Female'], ['Tewodros', 'Desta', 'Male'], ['Meseret', 'Getachew', 'Female'],
+    ['Getachew', 'Bekele', 'Male'], ['Meron', 'Tesfaye', 'Female'], ['Siyoum', 'Haile', 'Male'], ['Genet', 'Mekonnen', 'Female'], ['Yonas', 'Assefa', 'Male'],
+    ['Alem', 'Tadesse', 'Male'], ['Bruktawit', 'Girma', 'Female'], ['Girma', 'Bekele', 'Male'], ['Tigist', 'Alemayehu', 'Female'], ['Abenezer', 'Desta', 'Male'],
+    ['Wubet', 'Mekonnen', 'Female'], ['Mulugeta', 'Haile', 'Male'], ['Eyerusalem', 'Tesfaye', 'Female'], ['Dagmawi', 'Assefa', 'Male'], ['Lemlem', 'Tadesse', 'Female'],
+    ['Hailemariam', 'Yohannes', 'Male'], ['Selam', 'Desta', 'Female'], ['Adugna', 'Mekonnen', 'Male']
+  ];
+  const sectionTargets = (grade) => grade >= 9 ? { A: 2, B: 2, C: 1 } : (grade % 2 === 1 ? { A: 3, B: 2 } : { A: 2, B: 3 });
+  const addresses = ['Bole, Addis Ababa', 'Yeka, Addis Ababa', 'Kirkos, Addis Ababa', 'Nifas Silk-Lafto, Addis Ababa', 'Gullele, Addis Ababa', 'Arada, Addis Ababa', 'Lideta, Addis Ababa', 'Akaki Kaliti, Addis Ababa'];
+  const usedEnrollment = new Set(students.map(s => s.enrollmentNo));
+  let nextStudentId = 8, nextStudentUserId = 23, nextEnrollment = 15, extraIdx = 0;
+  for (let grade = 1; grade <= 12; grade++) {
+    const className = 'Grade ' + grade;
+    const targets = sectionTargets(grade);
+    ['A', 'B', 'C'].forEach(section => {
+      if (!targets[section]) return;
+      let count = students.filter(s => s.className === className && s.section === section).length;
+      while (count < targets[section]) {
+        const [first, last, gender] = extraStudentNames[extraIdx++];
+        let enrollmentNo;
+        do { enrollmentNo = 'ENR-' + String(nextEnrollment++).padStart(3, '0'); } while (usedEnrollment.has(enrollmentNo));
+        usedEnrollment.add(enrollmentNo);
+        const id = nextStudentId++;
+        const userId = nextStudentUserId++;
+        const dobYear = 2020 - grade;
+        const dob = dobYear + '-' + pad2(((id * 5) % 12) + 1) + '-' + pad2(((id * 7) % 27) + 1);
+        students.push({ id, userId, name: first + ' ' + last, email: uniqEmail(first, last), className, section, enrollmentNo, status: 'Active', gender, dob, address: addresses[id % addresses.length] });
+        count++;
+      }
+    });
+  }
+
+  /* ---------- 34 parents; every student linked; Mekdes has 3 children ---------- */
+  const gradeFiveChild = students.find(s => s.className === 'Grade 5' && s.section === 'A');
   const parents = [
-    { id: 1, userId: 6, name: 'Mekdes Alemu', email: 'mekdes.a@school.edu', phone: '+251911000010', occupation: 'Teacher', children: [2, 3] },
+    { id: 1, userId: 6, name: 'Mekdes Alemu', email: 'mekdes.a@school.edu', phone: '+251911000010', occupation: 'Teacher', children: [2, 3, gradeFiveChild.id] },
     { id: 2, userId: 8, name: 'Tsegaye Tesfaye', email: 'tsegaye.t@school.edu', phone: '+251911000011', occupation: 'Accountant', children: [1, 5] }
   ];
-  const subjects = [
-    { id: 1, name: 'Mathematics', code: 'MATH', description: 'Mathematics', classes: ['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], teacherId: 1 },
-    { id: 2, name: 'Physics', code: 'PHY', description: 'Physics', classes: ['Grade 10', 'Grade 11', 'Grade 12'], teacherId: 2 },
-    { id: 3, name: 'English', code: 'ENG', description: 'English language and literature', classes: ['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], teacherId: 3 },
-    { id: 4, name: 'Chemistry', code: 'CHEM', description: 'Chemistry', classes: ['Grade 10', 'Grade 11', 'Grade 12'], teacherId: 4 },
-    { id: 5, name: 'Biology', code: 'BIO', description: 'Biology', classes: ['Grade 9', 'Grade 10'], teacherId: 2 },
-    { id: 6, name: 'Information Technology', code: 'IT', description: 'Computer and IT skills', classes: ['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], teacherId: 3 },
-    { id: 7, name: 'Civic Education', code: 'CIV', description: 'Civics and ethical education', classes: ['Grade 9', 'Grade 10'], teacherId: 3 },
-    { id: 8, name: 'Amharic', code: 'AMH', description: 'Amharic language', classes: ['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], teacherId: 3 },
-    { id: 9, name: 'Geography', code: 'GEO', description: 'Geography', classes: ['Grade 9', 'Grade 10'], teacherId: 1 },
-    { id: 10, name: 'History', code: 'HIS', description: 'History', classes: ['Grade 11', 'Grade 12'], teacherId: 3 },
-    { id: 11, name: 'Physical Education', code: 'PE', description: 'Physical education and sport', classes: ['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], teacherId: 2 },
-    { id: 12, name: 'Business', code: 'BUS', description: 'Business and entrepreneurship', classes: ['Grade 11', 'Grade 12'], teacherId: 1 }
+  const parentSeed = [
+    ['Tigist', 'Alemu', 'Accountant'], ['Tesfaye', 'Bekele', 'Civil Engineer'], ['Almaz', 'Girma', 'Nurse'], ['Solomon', 'Tadesse', 'Shop Owner'],
+    ['Rahel', 'Mekonnen', 'Bank Officer'], ['Getachew', 'Assefa', 'Agri-business Owner'], ['Hana', 'Desta', 'Teacher'], ['Yohannes', 'Haile', 'Driver'],
+    ['Meseret', 'Lemma', 'Tailor'], ['Abebe', 'Worku', 'Police Officer'], ['Selamawit', 'Girma', 'Pharmacist'], ['Dawit', 'Alemu', 'Software Developer'],
+    ['Marta', 'Tesfaye', 'Lecturer'], ['Bekele', 'Tadesse', 'Electrician'], ['Genet', 'Haile', 'Shop Assistant'], ['Fikru', 'Assefa', 'Mechanic'],
+    ['Kidist', 'Mekonnen', 'Accountant'], ['Nahom', 'Desta', 'Architect'], ['Meron', 'Bekele', 'Journalist'], ['Bereket', 'Girma', 'Business Owner'],
+    ['Sara', 'Tadesse', 'Doctor'], ['Tewodros', 'Alemayehu', 'Bank Manager'], ['Bethlehem', 'Assefa', 'Social Worker'], ['Yared', 'Haile', 'Carpenter'],
+    ['Tsion', 'Mekonnen', 'Teacher'], ['Amare', 'Desta', 'Driver'], ['Lidya', 'Bekele', 'Designer'], ['Henok', 'Tadesse', 'Engineer'],
+    ['Eden', 'Girma', 'Nurse'], ['Mikias', 'Alemayehu', 'Trader'], ['Mahlet', 'Assefa', 'Librarian'], ['Eyob', 'Haile', 'IT Support']
   ];
+  const linkedChildren = new Set(parents.flatMap(p => p.children));
+  const unlinkedStudents = students.filter(s => !linkedChildren.has(s.id));
+  const surnameOf = (name) => String(name || '').trim().split(/\s+/).pop();
+  const assignedChildren = new Set();
+  const parentChildIds = new Map();
+  parentSeed.forEach(([first, last], index) => {
+    const take = index < 23 ? 2 : 1;
+    const kids = [];
+    unlinkedStudents.forEach(st => {
+      if (kids.length >= take || assignedChildren.has(st.id)) return;
+      if (surnameOf(st.name) === last) { kids.push(st.id); assignedChildren.add(st.id); }
+    });
+    parentChildIds.set(index, kids);
+  });
+  const leftoverStudents = unlinkedStudents.filter(s => !assignedChildren.has(s.id));
+  let leftoverCursor = 0;
+  parentSeed.forEach(([first, last], index) => {
+    const take = index < 23 ? 2 : 1;
+    const kids = parentChildIds.get(index);
+    while (kids.length < take && leftoverCursor < leftoverStudents.length) {
+      const st = leftoverStudents[leftoverCursor++];
+      if (assignedChildren.has(st.id)) continue;
+      kids.push(st.id); assignedChildren.add(st.id);
+    }
+  });
+  parentSeed.forEach(([first, last, occupation], index) => {
+    const id = 3 + index;
+    const userId = 76 + index;
+    parents.push({ id, userId, name: first + ' ' + last, email: uniqEmail(first, last), phone: '+2519110000' + String(20 + index), occupation, children: parentChildIds.get(index) });
+  });
+
+  /* ---------- user accounts for every profile ---------- */
+  const users = [
+    { id: 1, name: 'Adugna Gizaw', email: 'admin@school.edu', role: 'Admin', status: 'Active', dept: 'Administration' },
+    ...teachers.map(t => ({ id: t.userId, name: t.name, email: t.email, role: 'Teacher', status: t.status, dept: t.subject })),
+    ...students.map(s => ({ id: s.userId, name: s.name, email: s.email, role: 'Student', status: s.status, dept: s.className + '-' + s.section })),
+    ...parents.map(p => ({ id: p.userId, name: p.name, email: p.email, role: 'Parent', status: 'Active', dept: 'Guardian' }))
+  ].sort((a, b) => a.id - b.id);
+  const userLookup = new Map(users.map(u => [u.id, u]));
+  const studentLookup = new Map(students.map(s => [s.id, s]));
+
+  /* ---------- attendance: 40 recent school days per student ---------- */
   const attendance = [];
-  const today = todayISO(), yesterday = addDaysISO(-1);
-  let aid = 1;
-  const dayRecords = {
-    [today]: { 1: 'present', 2: 'late', 3: 'present', 4: 'absent', 5: 'present', 6: 'present', 7: 'present' },
-    [yesterday]: { 1: 'present', 2: 'present', 3: 'absent', 4: 'present', 5: 'late', 6: 'present' }
-  };
-  Object.keys(dayRecords).forEach(date => {
-    Object.keys(dayRecords[date]).forEach(sid => {
-      const st = students.find(s => s.id === Number(sid));
-      if (!st) return;
-      attendance.push({ id: aid++, studentId: st.id, className: st.className, section: st.section, date, status: dayRecords[date][sid], remarks: '' });
+  const schoolDays = [];
+  let dayCursor = new Date();
+  while (schoolDays.length < 40) {
+    const dow = dayCursor.getDay();
+    if (dow !== 0 && dow !== 6) schoolDays.push(toISO(dayCursor));
+    dayCursor.setDate(dayCursor.getDate() - 1);
+  }
+  if (!schoolDays.includes(today)) schoolDays.push(today);
+  schoolDays.sort();
+  const absentRemarks = ['Medical appointment', 'Family emergency', 'Unwell — stayed home', 'Travelling with family', 'Medical follow-up'];
+  const lateRemarks = ['Arrived late — transport delay', 'Late after morning appointment', 'Late — traffic on the ring road'];
+  const excusedRemarks = ['School-approved sports event', 'Excused for family ceremony', 'Excused for dental appointment', 'Excused for religious holiday'];
+  let attendanceId = 1;
+  students.forEach(st => {
+    const highRisk = st.id % 19 === 0;
+    const midRisk = st.id % 7 === 0 && !highRisk;
+    const absentBar = highRisk ? 26 : midRisk ? 8 : 4 + (st.id % 3);
+    const lateBar = absentBar + (highRisk ? 7 : 5 + (st.id % 2));
+    const excusedBar = lateBar + (highRisk ? 5 : 3);
+    schoolDays.forEach((date, dayIdx) => {
+      const roll = hash(st.id * 1009 + dayIdx * 37 + 11) * 100;
+      let status = 'present';
+      if (roll >= 100 - absentBar) status = 'absent';
+      else if (roll >= 100 - lateBar) status = 'late';
+      else if (roll >= 100 - excusedBar) status = 'excused';
+      let remarks = '';
+      if (status === 'absent') remarks = absentRemarks[(st.id + dayIdx) % absentRemarks.length];
+      else if (status === 'late') remarks = lateRemarks[(st.id + dayIdx) % lateRemarks.length];
+      else if (status === 'excused') remarks = excusedRemarks[(st.id + dayIdx) % excusedRemarks.length];
+      attendance.push({ id: attendanceId++, studentId: st.id, className: st.className, section: st.section, date, status, remarks });
     });
   });
-  const exams = [
-    { id: 1, name: 'Midterm Mathematics', type: 'Midterm', className: 'Grade 10', section: '', subjectId: 1, date: addDaysISO(-5), maxMarks: 100, term: 'Term 1', year: '2026/2027' },
-    { id: 2, name: 'Physics Quiz 1', type: 'Quiz', className: 'Grade 11', section: 'A', subjectId: 2, date: addDaysISO(-2), maxMarks: 50, term: 'Term 1', year: '2026/2027' },
-    { id: 3, name: 'English Midterm', type: 'Midterm', className: 'Grade 9', section: 'A', subjectId: 3, date: addDaysISO(-7), maxMarks: 100, term: 'Term 1', year: '2026/2027' },
-    { id: 4, name: 'Mathematics Assignment 1', type: 'Assignment', className: 'Grade 9', section: 'A', subjectId: 1, date: addDaysISO(-10), maxMarks: 20, term: 'Term 1', year: '2026/2027' },
-    { id: 5, name: 'Final Physics', type: 'Final', className: 'Grade 12', section: 'A', subjectId: 2, date: addDaysISO(14), maxMarks: 100, term: 'Term 2', year: '2026/2027' }
+
+  /* ---------- 3 terms of exams and marks for every subject of every student ---------- */
+  const exams = [];
+  const results = [];
+  const term2Types = ['Quiz', 'Assignment', 'Project', 'Practical'];
+  const remarkBands = [
+    ['Outstanding — consistently excellent', 'Excellent work; a pleasure to teach', 'Mastery shown across all topics'],
+    ['Very good work; keep it up', 'Strong performance with minor gaps', 'Good understanding and application'],
+    ['Good effort; keep practising', 'Satisfactory progress; can improve further', 'Solid work; revise key topics'],
+    ['Satisfactory; needs more practice', 'Basic understanding; extra practice advised', 'Improving but needs consistency'],
+    ['Below expectation; needs support', 'Extra support and practice required', 'Struggling with core concepts'],
+    ['Needs urgent support and regular practice', 'Significant gaps; remedial support advised', 'Must attend catch-up sessions']
   ];
-  const results = [
-    { id: 1, examId: 1, studentId: 2, marks: 84, grade: 'B', remarks: 'Good progress' },
-    { id: 2, examId: 1, studentId: 6, marks: 72, grade: 'C', remarks: 'Needs more practice' },
-    { id: 3, examId: 2, studentId: 1, marks: 44, grade: 'A', remarks: 'Excellent' },
-    { id: 4, examId: 3, studentId: 3, marks: 65, grade: 'D', remarks: 'Improve writing' },
-    { id: 5, examId: 4, studentId: 3, marks: 18, grade: 'A', remarks: '' },
-    { id: 6, examId: 5, studentId: 5, marks: 78, grade: 'C', remarks: '' }
-  ];
-  const feeStructures = [
-    { id: 1, className: 'Grade 9', name: 'Tuition', amount: 5500, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(20) },
-    { id: 2, className: 'Grade 10', name: 'Tuition', amount: 6000, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(20) },
-    { id: 3, className: 'Grade 11', name: 'Tuition', amount: 6500, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(20) },
-    { id: 4, className: 'Grade 12', name: 'Tuition', amount: 7000, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(20) },
-    { id: 5, className: 'Grade 9', name: 'Lab Fee', amount: 800, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(25) },
-    { id: 6, className: 'Grade 10', name: 'Lab Fee', amount: 900, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(25) },
-    { id: 7, className: 'Grade 11', name: 'Lab Fee', amount: 1000, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(25) },
-    { id: 8, className: 'Grade 12', name: 'Lab Fee', amount: 1100, term: 'Term 1', year: '2026/2027', dueDate: addDaysISO(25) }
-  ];
-  const payments = [
-    { id: 1, studentId: 1, feeId: 3, amount: 3000, date: addDaysISO(-10), year: '2026/2027', method: 'Cash', reference: '', receipt: 'RCPT-1001', notes: '' },
-    { id: 2, studentId: 2, feeId: 2, amount: 4000, date: addDaysISO(-8), year: '2026/2027', method: 'Telebirr', reference: 'TB-8821', receipt: 'RCPT-1002', notes: '' },
-    { id: 3, studentId: 3, feeId: 1, amount: 2500, date: addDaysISO(-12), year: '2026/2027', method: 'CBE Birr', reference: 'CB-2210', receipt: 'RCPT-1003', notes: '' },
-    { id: 4, studentId: 4, feeId: 1, amount: 6300, date: addDaysISO(-20), year: '2026/2027', method: 'Cash', reference: '', receipt: 'RCPT-1004', notes: 'Paid in full' },
-    { id: 5, studentId: 5, feeId: 4, amount: 3500, date: addDaysISO(-5), year: '2026/2027', method: 'Bank transfer', reference: 'BK-9077', receipt: 'RCPT-1005', notes: '' },
-    { id: 6, studentId: 6, feeId: 2, amount: 1000, date: addDaysISO(-3), year: '2026/2027', method: 'Cash', reference: '', receipt: 'RCPT-1006', notes: '' }
-  ];
+  const markOverrides = {
+    '1:2:0': { marks: 44, remarks: 'Excellent' },
+    '2:1:0': { marks: 84, remarks: 'Good progress' },
+    '6:1:0': { marks: 72, remarks: 'Needs more practice' },
+    '3:3:0': { marks: 65, remarks: 'Improve writing' },
+    '3:1:0': { marks: 18, remarks: 'Excellent work on the assignment' },
+    '5:2:2': { marks: 78, remarks: 'Solid final result' }
+  };
+  const trendFor = (id) => (id % 7 - 3) * 1.6 + (id % 8 === 0 ? 4 : 0);
+  const abilityFor = (id) => id % 9 === 0 ? 90 : id % 11 === 0 ? 54 : 62 + ((id * 17) % 29);
+  const examDateOffsets = {
+    'Term 1': (grade, subjectId) => -58 + ((grade + subjectId) % 9),
+    'Term 2': (grade, subjectId) => -12 + ((grade * 2 + subjectId) % 19),
+    'Term 3': (grade, subjectId) => 24 + ((grade + subjectId * 2) % 16)
+  };
+  let examId = 1, resultId = 1;
+  classes.forEach(cls => {
+    const gradeNo = Number(cls.name.replace('Grade ', ''));
+    const classStudents = students.filter(s => s.className === cls.name);
+    termNames.forEach((term, tIdx) => {
+      subjects.forEach(sub => {
+        let type = 'Midterm', name = 'Midterm ' + sub.name, maxMarks = 100;
+        if (tIdx === 0) {
+          type = 'Midterm'; name = 'Midterm ' + sub.name; maxMarks = 100;
+          if (gradeNo === 9 && sub.id === 1) { type = 'Assignment'; name = 'Mathematics Assignment 1'; maxMarks = 20; }
+          if (gradeNo === 9 && sub.id === 3) { type = 'Midterm'; name = 'English Midterm'; maxMarks = 100; }
+          if (gradeNo === 11 && sub.id === 2) { type = 'Quiz'; name = 'Physics Quiz 1'; maxMarks = 50; }
+        } else if (tIdx === 1) {
+          type = term2Types[(sub.id - 1) % term2Types.length];
+          name = sub.name + ' ' + type;
+          maxMarks = type === 'Quiz' || type === 'Practical' ? 50 : 100;
+        } else {
+          type = 'Final'; name = 'Final ' + sub.name; maxMarks = 100;
+        }
+        const date = addDaysISO(examDateOffsets[term](gradeNo, sub.id));
+        const exam = { id: examId++, name, type, className: cls.name, section: '', subjectId: sub.id, date, maxMarks, term, year };
+        exams.push(exam);
+        classStudents.forEach(st => {
+          const override = markOverrides[st.id + ':' + sub.id + ':' + tIdx];
+          let marks, remarks;
+          if (override) {
+            marks = clamp(override.marks, 0, maxMarks);
+            remarks = override.remarks;
+          } else {
+            const ability = abilityFor(st.id);
+            const subjectAdj = ((st.id * 7 + sub.id * 13) % 19) - 9;
+            const noise = Math.round((hash(st.id * 1009 + sub.id * 97 + tIdx * 31) - 0.5) * 10);
+            const pctRaw = clamp(ability + subjectAdj + trendFor(st.id) * tIdx + noise, 28, 99);
+            marks = clamp(Math.round(pctRaw / 100 * maxMarks), 0, maxMarks);
+            const bandIndex = pctRaw >= 90 ? 0 : pctRaw >= 80 ? 1 : pctRaw >= 70 ? 2 : pctRaw >= 60 ? 3 : pctRaw >= 50 ? 4 : 5;
+            const band = remarkBands[bandIndex];
+            remarks = band[Math.floor(hash(st.id * 131 + sub.id * 17 + tIdx * 7) * band.length) % band.length];
+          }
+          const pct = round1Local(marks / maxMarks * 100);
+          results.push({ id: resultId++, examId: exam.id, studentId: st.id, marks, grade: grade(pct), remarks });
+        });
+      });
+    });
+  });
+
+  /* ---------- fee structures for every class and realistic payments ---------- */
+  const feeStructures = [];
+  const classFeeInfo = {};
+  let feeId = 1;
+  classes.forEach(cls => {
+    const gradeNo = Number(cls.name.replace('Grade ', ''));
+    const tuition = 3000 + gradeNo * 300;
+    const registration = 2000;
+    const lab = gradeNo <= 8 ? 500 + gradeNo * 25 : 800 + gradeNo * 35;
+    const rows = [
+      { name: 'Registration', amount: registration, term: 'Term 1', dueDate: addDaysISO(-25) },
+      { name: 'Tuition', amount: tuition, term: 'Term 1', dueDate: addDaysISO(20) },
+      { name: 'Tuition', amount: tuition, term: 'Term 2', dueDate: addDaysISO(120) },
+      { name: 'Tuition', amount: tuition, term: 'Term 3', dueDate: addDaysISO(220) },
+      { name: 'Lab Fee', amount: lab, term: 'Term 1', dueDate: addDaysISO(30) }
+    ];
+    const created = rows.map(row => ({ id: feeId++, className: cls.name, name: row.name, amount: row.amount, term: row.term, year, dueDate: row.dueDate }));
+    feeStructures.push(...created);
+    classFeeInfo[cls.name] = { total: created.reduce((sum, f) => sum + f.amount, 0), fees: created };
+  });
+  const payments = [];
+  const refPrefix = { 'Bank transfer': 'BK-', 'Telebirr': 'TB-', 'CBE Birr': 'CB-', 'Card': 'CD-', 'Cheque': 'CH-' };
+  let paymentId = 1;
+  students.forEach(st => {
+    const info = classFeeInfo[st.className];
+    const profile = st.id % 10;
+    let ratio;
+    if (st.id % 17 === 0) ratio = 0;
+    else if (profile <= 2) ratio = 1;
+    else if (profile <= 4) ratio = 0.85 + (st.id % 3) * 0.05;
+    else if (profile <= 6) ratio = 0.6 + (st.id % 4) * 0.05;
+    else if (profile <= 8) ratio = 0.3 + (st.id % 3) * 0.08;
+    else ratio = 0.1 + (st.id % 2) * 0.08;
+    const targetPaid = ratio >= 0.999 ? info.total : Math.round(info.total * ratio / 50) * 50;
+    if (targetPaid <= 0) return;
+    const count = targetPaid === info.total ? 2 : ratio >= 0.7 ? 2 : 1;
+    const linkedFees = [info.fees[1], info.fees[0], info.fees[4]];
+    let remaining = targetPaid;
+    for (let i = 0; i < count; i++) {
+      let amount;
+      if (count === 1) amount = remaining;
+      else if (i === 0) amount = Math.min(remaining, Math.round(targetPaid * 0.65 / 50) * 50);
+      else amount = remaining;
+      if (amount <= 0) continue;
+      remaining -= amount;
+      const method = PAYMENT_METHODS[(st.id + i * 3) % PAYMENT_METHODS.length];
+      const id = paymentId++;
+      payments.push({
+        id, studentId: st.id, feeId: linkedFees[i % linkedFees.length].id, amount,
+        date: addDaysISO(-(8 + ((st.id * 3 + i * 11) % 30))), year, method,
+        reference: refPrefix[method] ? refPrefix[method] + String(1000 + id * 7 + (st.id % 90)) : '',
+        receipt: 'RCPT-' + (1000 + id),
+        notes: count === 2 ? (i === 0 ? 'First installment' : (remaining === 0 && targetPaid === info.total ? 'Paid in full' : 'Second installment')) : (targetPaid === info.total ? 'Paid in full' : 'Part payment')
+      });
+    }
+  });
+
+  /* ---------- events: past and upcoming ---------- */
   const events = [
-    { id: 1, title: 'Parent-Teacher Conference', startDate: addDaysISO(2), endDate: addDaysISO(2), description: 'Term 1 parent-teacher meetings for all classes.' },
-    { id: 2, title: 'Science Fair', startDate: addDaysISO(7), endDate: addDaysISO(7), description: 'Student projects and demonstrations in the main hall.' },
-    { id: 3, title: 'Midterm Exams Begin', startDate: addDaysISO(14), endDate: addDaysISO(18), description: 'Midterm examination week.' },
-    { id: 4, title: 'Sports Day', startDate: addDaysISO(-5), endDate: addDaysISO(-5), description: 'Inter-house athletics competition.' },
-    { id: 5, title: 'Staff Meeting', startDate: addDaysISO(1), endDate: addDaysISO(1), description: 'Weekly staff planning meeting.' }
+    { id: 1, title: 'Parent-Teacher Conference', startDate: addDaysISO(2), endDate: addDaysISO(2), description: 'Term 1 parent-teacher meetings for all classes in the main hall.' },
+    { id: 2, title: 'Science Fair', startDate: addDaysISO(7), endDate: addDaysISO(7), description: 'Student projects and demonstrations from Grade 5 to Grade 12.' },
+    { id: 3, title: 'Midterm Exams Begin', startDate: addDaysISO(14), endDate: addDaysISO(18), description: 'Midterm examination week for all grade levels.' },
+    { id: 4, title: 'Sports Day', startDate: addDaysISO(-5), endDate: addDaysISO(-5), description: 'Inter-house athletics competition at the school stadium.' },
+    { id: 5, title: 'Staff Meeting', startDate: addDaysISO(1), endDate: addDaysISO(1), description: 'Weekly staff planning meeting in the staff room.' },
+    { id: 6, title: 'New Student Orientation', startDate: addDaysISO(-20), endDate: addDaysISO(-20), description: 'Welcome and orientation for new students and their families.' },
+    { id: 7, title: 'Founders Day', startDate: addDaysISO(-30), endDate: addDaysISO(-30), description: 'School anniversary celebration with performances and awards.' },
+    { id: 8, title: 'Health & Nutrition Talk', startDate: addDaysISO(5), endDate: addDaysISO(5), description: 'School nurse and guest nutritionist speak to Grade 4-8 students.' },
+    { id: 9, title: 'Curriculum Review Meeting', startDate: addDaysISO(9), endDate: addDaysISO(9), description: 'Department heads review Term 1 coverage and Term 2 plans.' },
+    { id: 10, title: 'Art & Culture Day', startDate: addDaysISO(10), endDate: addDaysISO(10), description: 'Student art exhibition, poetry and cultural performances.' },
+    { id: 11, title: 'Library Week', startDate: addDaysISO(18), endDate: addDaysISO(22), description: 'Reading challenges, book displays and author visits.' },
+    { id: 12, title: 'Robotics Workshop', startDate: addDaysISO(21), endDate: addDaysISO(21), description: 'Hands-on robotics session for Grade 7-12 IT students.' },
+    { id: 13, title: 'Grade 12 Career Fair', startDate: addDaysISO(25), endDate: addDaysISO(25), description: 'University representatives and professionals meet Grade 12 students.' },
+    { id: 14, title: 'Term 1 Awards Ceremony', startDate: addDaysISO(28), endDate: addDaysISO(28), description: 'Recognition of academic, sports and community achievements.' },
+    { id: 15, title: 'Inter-School Football', startDate: addDaysISO(30), endDate: addDaysISO(30), description: 'Home fixture against St. Mary Secondary School.' },
+    { id: 16, title: 'Music & Choir Concert', startDate: addDaysISO(35), endDate: addDaysISO(35), description: 'Evening concert by the school choir and music club.' },
+    { id: 17, title: 'Library Book Drive', startDate: addDaysISO(-12), endDate: addDaysISO(-10), description: 'Book collection drive for the school library.' },
+    { id: 18, title: 'Parent Association Meeting', startDate: addDaysISO(-3), endDate: addDaysISO(-3), description: 'Monthly parent association planning meeting.' }
   ];
-  const surveys = [
-    { id: 1, title: 'Term 2 Teaching & Lab Quality Survey', description: 'Help us improve teaching quality and lab facilities.', target: 'Student', category: 'Teaching', active: true, responses: 142, total: 180, questions: ['How would you rate the teaching quality this term?', 'Do you have enough lab time?', 'What should improve most?'], taken: [] },
-    { id: 2, title: 'Parent-Teacher Conference Feedback', description: 'Tell us how the conference worked for you.', target: 'Parent', category: 'Community', active: true, responses: 96, total: 120, questions: ['Was the conference well organized?', 'Did you get useful feedback about your child?'], taken: [] },
-    { id: 3, title: 'Curriculum Digital Tools Readiness', description: 'Teacher readiness for digital tools.', target: 'Teacher', category: 'IT', active: false, responses: 34, total: 36, questions: ['Which tools do you use weekly?', 'What training do you need?'], taken: [] },
-    { id: 4, title: 'Student Wellbeing Check-in', description: 'A short anonymous wellbeing check-in.', target: 'Student', category: 'Wellbeing', active: true, responses: 58, total: 170, questions: ['How are you feeling this term?', 'Is there anything the school can do to support you?'], taken: [] },
-    { id: 5, title: 'School Communication Feedback', description: 'How can we communicate better?', target: 'All', category: 'Communication', active: true, responses: 24, total: 80, questions: ['Which channel works best for you?', 'What information is missing?'], taken: [] }
-  ];
-  const tickets = [
-    { id: 1, subject: 'Projector calibration needed in Lab 3', message: 'The projector image is washed out in Lab 3.', priority: 'High', status: 'open', requesterId: 3, requesterName: 'Dawit Tadesse', requesterRole: 'Teacher', createdAt: addDaysISO(-2), replies: [{ author: 'Adugna Gizaw', role: 'Admin', message: 'Technician scheduled for tomorrow.', at: addDaysISO(-1) }] },
-    { id: 2, subject: 'Parent portal login link expired', message: 'The login link in the email has expired.', priority: 'Medium', status: 'in_progress', requesterId: 6, requesterName: 'Mekdes Alemu', requesterRole: 'Parent', createdAt: addDaysISO(-3), replies: [] },
-    { id: 3, subject: 'Grade 11 schedule update request', message: 'Please update the timetable for Grade 11-A.', priority: 'Low', status: 'resolved', requesterId: 4, requesterName: 'Hanna Tesfaye', requesterRole: 'Student', createdAt: addDaysISO(-6), replies: [{ author: 'Adugna Gizaw', role: 'Admin', message: 'Timetable updated and republished.', at: addDaysISO(-5) }] },
-    { id: 4, subject: 'Fee receipt correction', message: 'My receipt shows the wrong payment date.', priority: 'Medium', status: 'open', requesterId: 5, requesterName: 'Yonas Girma', requesterRole: 'Student', createdAt: addDaysISO(-1), replies: [] },
-    { id: 5, subject: 'Survey access for new teacher', message: 'Please enable survey access for the new teacher account.', priority: 'Low', status: 'open', requesterId: 2, requesterName: 'Selamawit Bekele', requesterRole: 'Teacher', createdAt: addDaysISO(-1), replies: [] }
-  ];
+
+  /* ---------- announcements: public and role-targeted ---------- */
   const announcements = [
     { id: 1, title: 'Midterm Exam Timetable Published', audience: 'All', date: addDaysISO(-1), body: 'Students and parents can review the updated exam timetable and rooms from the dashboard.' },
     { id: 2, title: 'Teacher Gradebook Submission Reminder', audience: 'Teacher', date: addDaysISO(-2), body: 'Please finalize Term 1 continuous assessment scores by Friday 5:00 PM.' },
-    { id: 3, title: 'Fee Payment Deadline', audience: 'Parent', date: todayISO(), body: 'Term 1 fees are due within 20 days. Payments can be recorded at the school office.' },
-    { id: 4, title: 'Science Fair Volunteers Wanted', audience: 'Student', date: addDaysISO(-3), body: 'Sign up with your science teacher to present a project at the Science Fair.' }
+    { id: 3, title: 'Fee Payment Deadline', audience: 'Parent', date: today, body: 'Term 1 fees are due within 20 days. Payments can be recorded at the school office or via Telebirr.' },
+    { id: 4, title: 'Science Fair Volunteers Wanted', audience: 'Student', date: addDaysISO(-3), body: 'Sign up with your science teacher to present a project at the Science Fair.' },
+    { id: 5, title: 'Report Cards Available Online', audience: 'All', date: today, body: 'Term 1 report cards are now available under Report Cards for all parents and students.' },
+    { id: 6, title: 'Parent-Teacher Conference Schedule', audience: 'Parent', date: addDaysISO(-1), body: 'Conference slots open in two days. Please confirm your preferred time with the class teacher.' },
+    { id: 7, title: 'Examination Conduct Guidelines', audience: 'Student', date: addDaysISO(-2), body: 'Review the exam rules: arrive 15 minutes early, bring your own stationery and student ID.' },
+    { id: 8, title: 'Staff Development Workshop', audience: 'Teacher', date: addDaysISO(-5), body: 'A workshop on continuous assessment and report-card writing will be held next week.' },
+    { id: 9, title: 'System Maintenance Window', audience: 'All', date: addDaysISO(-4), body: 'The school portal will be under maintenance on Sunday from 1:00 AM to 3:00 AM.' },
+    { id: 10, title: 'New Library Books', audience: 'All', date: addDaysISO(-7), body: 'The library has added 320 new titles across science, literature and reference collections.' },
+    { id: 11, title: 'Bursary Applications Open', audience: 'Parent', date: addDaysISO(-6), body: 'Partial bursaries for Term 2 are open to qualifying families. Contact the accounts office.' },
+    { id: 12, title: 'Term 1 Sports Fixtures', audience: 'Student', date: addDaysISO(-8), body: 'Football and athletics fixtures are posted on the sports noticeboard and events calendar.' },
+    { id: 13, title: 'Admin Office Hours Update', audience: 'Admin', date: addDaysISO(-3), body: 'The administration office will close at 4:00 PM on Friday for the monthly records audit.' },
+    { id: 14, title: 'Survey Participation Reminder', audience: 'All', date: addDaysISO(-2), body: 'Please take a few minutes to complete the active surveys listed under Surveys in your portal.' }
   ];
+
+  /* ---------- messages between staff, students and parents ---------- */
   const messages = [
-    { id: 1, fromId: 2, toId: 1, subject: 'Term 1 grade submission reminder', body: 'Please remind teachers to submit Term 1 marks.', date: addDaysISO(-1) + 'T09:00:00', read: false },
-    { id: 2, fromId: 1, toId: 2, subject: 'Please update Grade 10 marks', body: 'Grade 10 mathematics marks are still missing.', date: addDaysISO(-2) + 'T14:30:00', read: true },
-    { id: 3, fromId: 2, toId: 4, subject: 'Great improvement in mathematics', body: 'Keep up the good work in mathematics this term.', date: addDaysISO(-3) + 'T11:15:00', read: false },
-    { id: 4, fromId: 1, toId: 6, subject: 'Fee payment receipt', body: 'Your fee payment has been recorded. Thank you.', date: addDaysISO(-4) + 'T16:00:00', read: false },
-    { id: 5, fromId: 6, toId: 1, subject: 'Question about parent portal', body: 'How can I see my child\'s attendance history?', date: addDaysISO(-5) + 'T08:20:00', read: true },
-    { id: 6, fromId: 5, toId: 2, subject: 'Physics quiz question', body: 'Could you explain the last question on the quiz?', date: addDaysISO(-1) + 'T10:10:00', read: false }
+    { id: 1, fromId: 2, toId: 1, subject: 'Term 1 grade submission reminder', body: 'Please remind teachers to submit Term 1 marks.', date: isoAt(1, 9, 0), read: false },
+    { id: 2, fromId: 1, toId: 2, subject: 'Please update Grade 10 marks', body: 'Grade 10 mathematics marks are still missing.', date: isoAt(2, 14, 30), read: true },
+    { id: 3, fromId: 2, toId: 4, subject: 'Great improvement in mathematics', body: 'Keep up the good work in mathematics this term.', date: isoAt(3, 11, 15), read: false },
+    { id: 4, fromId: 1, toId: 6, subject: 'Fee payment receipt', body: 'Your fee payment has been recorded. Thank you.', date: isoAt(4, 16, 0), read: false },
+    { id: 5, fromId: 6, toId: 1, subject: 'Question about parent portal', body: 'How can I see my child\'s attendance history?', date: isoAt(5, 8, 20), read: true },
+    { id: 6, fromId: 5, toId: 2, subject: 'Physics quiz question', body: 'Could you explain the last question on the quiz?', date: isoAt(1, 10, 10), read: false },
+    { id: 7, fromId: 1, toId: 3, subject: 'Physics lab equipment', body: 'New optics kits have arrived for the Grade 11 and Grade 12 physics labs.', date: isoAt(2, 9, 45), read: false },
+    { id: 8, fromId: 3, toId: 1, subject: 'Re: Physics lab equipment', body: 'Thank you — I will schedule the practical sessions for next week.', date: isoAt(1, 13, 10), read: true },
+    { id: 9, fromId: 1, toId: 4, subject: 'Report card available', body: 'Your Term 1 report card is ready under Report Cards. Please review it with your parents.', date: isoAt(0, 8, 30), read: false },
+    { id: 10, fromId: 4, toId: 2, subject: 'Extra mathematics practice', body: 'Could you recommend additional exercises for algebra and geometry?', date: isoAt(2, 15, 20), read: false },
+    { id: 11, fromId: 2, toId: 4, subject: 'Re: Extra mathematics practice', body: 'Yes — I have shared a practice sheet with the class representative. Focus on questions 4-12.', date: isoAt(2, 17, 5), read: true },
+    { id: 12, fromId: 6, toId: 2, subject: 'Samuel and Yonas progress', body: 'Could we schedule a short call to discuss Samuel and Yonas progress in mathematics?', date: isoAt(1, 11, 40), read: false },
+    { id: 13, fromId: 2, toId: 6, subject: 'Re: Samuel and Yonas progress', body: 'Of course. I am available after 3:30 PM on Thursday — let me know what suits you.', date: isoAt(1, 12, 15), read: false },
+    { id: 14, fromId: 1, toId: 8, subject: 'Parent-Teacher Conference', body: 'Thank you for confirming your attendance for Hanna and Daniel.', date: isoAt(3, 10, 5), read: true },
+    { id: 15, fromId: 8, toId: 1, subject: 'Re: Parent-Teacher Conference', body: 'Happy to attend. Is there anything we should prepare in advance?', date: isoAt(2, 8, 50), read: false },
+    { id: 16, fromId: 1, toId: 11, subject: 'English department meeting', body: 'Department meeting on Thursday at 1:00 PM to review Term 1 writing assessments.', date: isoAt(3, 15, 0), read: false },
+    { id: 17, fromId: 11, toId: 1, subject: 'Re: English department meeting', body: 'Noted, I will bring the moderated samples and the reading list.', date: isoAt(2, 16, 10), read: true },
+    { id: 18, fromId: 1, toId: 15, subject: 'Biology lab stock', body: 'Please submit the Term 2 consumables list for the biology laboratory.', date: isoAt(4, 9, 0), read: false },
+    { id: 19, fromId: 15, toId: 1, subject: 'Re: Biology lab stock', body: 'I will send the list by Friday morning.', date: isoAt(3, 10, 45), read: true },
+    { id: 20, fromId: 1, toId: 16, subject: 'IT lab maintenance', body: 'The IT lab will be upgraded this weekend; please back up student project files.', date: isoAt(3, 9, 30), read: false },
+    { id: 21, fromId: 16, toId: 1, subject: 'Re: IT lab maintenance', body: 'Backups are complete and the new machines are ready for installation.', date: isoAt(2, 11, 20), read: true },
+    { id: 22, fromId: 1, toId: 6, subject: 'Term 1 report cards', body: 'Your children\'s Term 1 report cards are now available online.', date: isoAt(0, 9, 5), read: false },
+    { id: 23, fromId: 6, toId: 1, subject: 'Re: Term 1 report cards', body: 'Thank you — we will review them this evening.', date: isoAt(0, 10, 30), read: true },
+    { id: 24, fromId: 7, toId: 3, subject: 'Physics club registration', body: 'Can I join the physics club for Term 2?', date: isoAt(2, 13, 40), read: false },
+    { id: 25, fromId: 3, toId: 7, subject: 'Re: Physics club registration', body: 'Certainly — registration is open to Grade 9-12 students. See me after class.', date: isoAt(1, 14, 15), read: false },
+    { id: 26, fromId: 10, toId: 1, subject: 'Request for transcript', body: 'I need a transcript for my university application. What is the process?', date: isoAt(1, 9, 25), read: false },
+    { id: 27, fromId: 1, toId: 10, subject: 'Re: Request for transcript', body: 'Please collect the request form from the registrar and return it with your ID.', date: isoAt(0, 11, 0), read: true },
+    { id: 28, fromId: 9, toId: 11, subject: 'English essay feedback', body: 'Thank you for the detailed feedback on my essay. I have revised the introduction.', date: isoAt(4, 12, 30), read: false },
+    { id: 29, fromId: 1, toId: 18, subject: 'Geography field trip', body: 'Please share the risk assessment for the Grade 8 geography field trip.', date: isoAt(5, 9, 15), read: false },
+    { id: 30, fromId: 18, toId: 1, subject: 'Re: Geography field trip', body: 'Attached is the risk assessment and the parent consent letter draft.', date: isoAt(4, 10, 0), read: true }
   ];
+
+  /* ---------- support tickets with replies ---------- */
+  const ticket = (id, requesterId, subject, message, priority, status, daysAgo, replies) => {
+    const u = userLookup.get(requesterId);
+    return { id, subject, message, priority, status, requesterId, requesterName: u.name, requesterRole: u.role, createdAt: addDaysISO(-daysAgo), replies: replies || [] };
+  };
+  const reply = (userId, message, daysAgo) => { const u = userLookup.get(userId); return { author: u.name, role: u.role, message, at: addDaysISO(-daysAgo) }; };
+  const tickets = [
+    ticket(1, 3, 'Projector calibration needed in Lab 3', 'The projector image is washed out in Lab 3.', 'High', 'open', 2, [reply(1, 'Technician scheduled for tomorrow.', 1)]),
+    ticket(2, 6, 'Parent portal login link expired', 'The login link in the email has expired.', 'Medium', 'in_progress', 3, [reply(1, 'We have sent a fresh login link to your email address.', 2)]),
+    ticket(3, 4, 'Grade 11 schedule update request', 'Please update the timetable for Grade 11-A.', 'Low', 'resolved', 6, [reply(1, 'Timetable updated and republished.', 5)]),
+    ticket(4, 5, 'Fee receipt correction', 'My receipt shows the wrong payment date.', 'Medium', 'open', 1, []),
+    ticket(5, 2, 'Survey access for new teacher', 'Please enable survey access for the new teacher account.', 'Low', 'open', 1, [reply(1, 'Access has been enabled for all teaching staff.', 0)]),
+    ticket(6, 7, 'Library book request', 'Could the library stock more Grade 9 chemistry revision guides?', 'Low', 'resolved', 8, [reply(1, 'We have ordered six new copies for the library.', 6)]),
+    ticket(7, 4, 'Report card print issue', 'The report card page cuts off when I print from my browser.', 'Medium', 'in_progress', 1, [reply(1, 'Please use the new Print / Save PDF button on the Report Cards page.', 0)]),
+    ticket(8, 6, 'Bus route change request', 'Can my children join the Bole route bus from next week?', 'Medium', 'open', 2, []),
+    ticket(9, 14, 'Access to online results', 'I cannot see my results after changing my password.', 'High', 'resolved', 5, [reply(1, 'Your account was re-linked to your student profile. Please log in again.', 4)]),
+    ticket(10, 15, 'Lab safety goggles', 'We need 20 additional safety goggles for the Grade 7-9 biology practicals.', 'Medium', 'in_progress', 3, [reply(1, 'Purchase request approved; expected delivery in three days.', 2)]),
+    ticket(11, 23, 'School bus pickup time', 'Can the Grade 1 bus pickup time be confirmed for next week?', 'Low', 'resolved', 7, [reply(1, 'The Grade 1 pickup time is 7:10 AM at the usual stop.', 6)]),
+    ticket(12, 76, 'Fee installment plan', 'Is it possible to split the remaining Term 1 balance into two installments?', 'Medium', 'open', 1, []),
+    ticket(13, 8, 'Parent association room booking', 'Could we reserve the assembly hall for the parent association meeting?', 'Low', 'resolved', 9, [reply(1, 'The assembly hall is booked for Saturday 10:00 AM.', 8)]),
+    ticket(14, 9, 'Science fair project approval', 'Please confirm whether my renewable energy project is approved for the science fair.', 'Medium', 'resolved', 4, [reply(1, 'Approved — please register your display requirements by Friday.', 3)]),
+    ticket(15, 16, 'Student IT accounts for Grade 6', 'New Grade 6 students need lab accounts before the first IT lesson.', 'High', 'in_progress', 2, [reply(1, 'Accounts are being created and will be ready before Thursday.', 1)])
+  ];
+
+  /* ---------- feedback with admin replies ---------- */
   const feedback = [
     { id: 1, fromName: 'Hanna Tesfaye', fromRole: 'Student', userId: 4, subject: 'More lab practice', message: 'We would like more practical sessions in physics.', rating: 4, status: 'open', reply: '', createdAt: addDaysISO(-2) },
     { id: 2, fromName: 'Mekdes Alemu', fromRole: 'Parent', userId: 6, subject: 'Parent portal clarity', message: 'The parent portal is useful; please add attendance summaries.', rating: 5, status: 'resolved', reply: 'Thank you for the suggestion — attendance summaries are now available.', createdAt: addDaysISO(-5) },
-    { id: 3, fromName: 'Dawit Tadesse', fromRole: 'Teacher', userId: 3, subject: 'Add bulk grade export', message: 'A CSV export for exam marks would save time.', rating: 4, status: 'open', reply: '', createdAt: addDaysISO(-1) }
+    { id: 3, fromName: 'Dawit Tadesse', fromRole: 'Teacher', userId: 3, subject: 'Add bulk grade export', message: 'A CSV export for exam marks would save time.', rating: 4, status: 'open', reply: '', createdAt: addDaysISO(-1) },
+    { id: 4, fromName: 'Samuel Alemu', fromRole: 'Student', userId: 7, subject: 'Library hours', message: 'Could the library stay open later before exams?', rating: 4, status: 'resolved', reply: 'The library will remain open until 6:00 PM during exam weeks.', createdAt: addDaysISO(-9) },
+    { id: 5, fromName: 'Selamawit Bekele', fromRole: 'Teacher', userId: 2, subject: 'Report card template', message: 'The new report cards look great. A subject-wise class summary would help planning.', rating: 5, status: 'resolved', reply: 'Class averages are now shown on every report card.', createdAt: addDaysISO(-6) },
+    { id: 6, fromName: 'Tsegaye Tesfaye', fromRole: 'Parent', userId: 8, subject: 'School communication', message: 'Please send fee reminders earlier in the term.', rating: 4, status: 'open', reply: '', createdAt: addDaysISO(-3) },
+    { id: 7, fromName: 'Yonas Girma', fromRole: 'Student', userId: 5, subject: 'Canteen options', message: 'More fruit options at the canteen would be great.', rating: 3, status: 'open', reply: '', createdAt: addDaysISO(-4) },
+    { id: 8, fromName: 'Abebe Kebede', fromRole: 'Teacher', userId: 11, subject: 'Writing club venue', message: 'The writing club needs a larger room for its weekly meetings.', rating: 4, status: 'resolved', reply: 'Room 12 has been reserved for the writing club on Wednesdays.', createdAt: addDaysISO(-8) },
+    { id: 9, fromName: 'Mariam Bekele', fromRole: 'Student', userId: 9, subject: 'Science fair categories', message: 'Could you add a robotics category to the science fair?', rating: 5, status: 'open', reply: '', createdAt: addDaysISO(-2) },
+    { id: 10, fromName: 'Tigist Alemu', fromRole: 'Parent', userId: 76, subject: 'Bus safety', message: 'Please share the bus safety guidelines with parents each term.', rating: 4, status: 'resolved', reply: 'Bus safety guidelines are now sent at the start of each term.', createdAt: addDaysISO(-11) },
+    { id: 11, fromName: 'Ruth Girma', fromRole: 'Student', userId: 13, subject: 'Maths clinic', message: 'A weekly maths clinic after school would help Grade 10 students.', rating: 5, status: 'in_progress', reply: '', createdAt: addDaysISO(-1) },
+    { id: 12, fromName: 'Genet Assefa', fromRole: 'Teacher', userId: 12, subject: 'Chemistry lab gas supply', message: 'The gas supply for the chemistry lab needs a scheduled inspection.', rating: 4, status: 'open', reply: '', createdAt: addDaysISO(-2) },
+    { id: 13, fromName: 'Daniel Tesfaye', fromRole: 'Student', userId: 10, subject: 'Career fair speakers', message: 'Could we invite alumni working in engineering to the career fair?', rating: 5, status: 'open', reply: '', createdAt: addDaysISO(-1) },
+    { id: 14, fromName: 'Mekdes Alemu', fromRole: 'Parent', userId: 6, subject: 'Report card clarity', message: 'The subject comparison charts are very helpful. Please keep them.', rating: 5, status: 'resolved', reply: 'Thank you — we are glad the charts are useful.', createdAt: addDaysISO(-2) }
   ];
+
+  /* ---------- knowledge base & email templates ---------- */
   const kb = [
-    { id: 1, title: 'How to reset your password', category: 'Account', content: 'Use the Forgot Password link on the login page and follow the instructions sent to your email.' },
-    { id: 2, title: 'Submitting a support ticket', category: 'Support', content: 'Open Contact, describe the issue, choose a priority, and submit. You can reply to updates from the ticket page.' },
-    { id: 3, title: 'Understanding fee statements', category: 'Fees', content: 'Fee statements show the total fees for your class, payments recorded and the remaining balance for the academic year.' },
-    { id: 4, title: 'Using the survey builder', category: 'Surveys', content: 'Administrators can create surveys, target roles or all users, add questions and view participation statistics.' }
+    { id: 1, title: 'How to reset your password', category: 'Account', content: 'Use the Forgot Password link on the login page and follow the instructions sent to your email. If the email does not arrive, check spam or contact the administration office.' },
+    { id: 2, title: 'Submitting a support ticket', category: 'Support', content: 'Open Contact, describe the issue, choose a priority, and submit. You can reply to updates from the ticket page and track the ticket status until it is resolved.' },
+    { id: 3, title: 'Understanding fee statements', category: 'Fees', content: 'Fee statements show the total fees for your class, payments recorded and the remaining balance for the academic year. Term tuition, registration and lab fees are listed separately.' },
+    { id: 4, title: 'Using the survey builder', category: 'Surveys', content: 'Administrators can create surveys, target roles or all users, add questions and view participation statistics. Active surveys appear automatically in role portals.' },
+    { id: 5, title: 'Reading your report card', category: 'Academics', content: 'Report cards compare subject averages with the class average, show progress across exams, attendance and class rank. Use the term filter to view a single term or the whole year.' },
+    { id: 6, title: 'Printing and saving a report card as PDF', category: 'Academics', content: 'Open Report Cards, choose the student and period, then select Print / Save PDF. The print layout hides the navigation and prints only the report card.' },
+    { id: 7, title: 'Attendance policy for parents', category: 'Attendance', content: 'Parents should inform the class teacher about absences in advance. Excused absences require a short note or a message through the parent portal.' },
+    { id: 8, title: 'Examination guidelines', category: 'Exams', content: 'Students must arrive 15 minutes before each exam, bring their student ID and stationery, and follow the seating plan posted on the noticeboard.' },
+    { id: 9, title: 'School bus routes and times', category: 'Transport', content: 'Bus routes cover Bole, Yeka, Kirkos and Nifas Silk-Lafto. Pickup times are confirmed by the transport office at the start of each term.' },
+    { id: 10, title: 'Library borrowing rules', category: 'Library', content: 'Students may borrow up to three books for two weeks. Reference books and past exam papers are for use in the library only.' },
+    { id: 11, title: 'Contacting teachers through messages', category: 'Communication', content: 'Use the Messages module to contact subject teachers. Replies usually arrive within one school day; urgent matters should be raised as support tickets.' }
   ];
   const templates = [
     { id: 1, name: 'Welcome Email', subject: 'Welcome to {{school_name}}', body: 'Dear {{name}},\n\nWelcome to {{school_name}}. Your account is ready.\n\nRegards,\nAdministration' },
     { id: 2, name: 'Fee Reminder', subject: 'Fee payment reminder', body: 'Dear {{name}},\n\nThis is a friendly reminder that your fee balance is {{balance}}.\n\nRegards,\nAccounts Office' },
-    { id: 3, name: 'Event Invitation', subject: 'You are invited: {{event_name}}', body: 'Dear {{name}},\n\nYou are invited to {{event_name}} on {{event_date}}.\n\nRegards,\nAdministration' }
+    { id: 3, name: 'Event Invitation', subject: 'You are invited: {{event_name}}', body: 'Dear {{name}},\n\nYou are invited to {{event_name}} on {{event_date}}.\n\nRegards,\nAdministration' },
+    { id: 4, name: 'Report Card Published', subject: 'Term 1 report card is available', body: 'Dear {{name}},\n\nYour Term 1 report card is now available in the parent/student portal under Report Cards.\n\nRegards,\nAcademic Office' },
+    { id: 5, name: 'Exam Timetable Notice', subject: 'Midterm examination timetable', body: 'Dear {{name}},\n\nThe midterm examination timetable has been published. Please review the dates, times and rooms carefully.\n\nRegards,\nExaminations Office' },
+    { id: 6, name: 'Parent-Teacher Conference Invite', subject: 'Parent-Teacher Conference invitation', body: 'Dear {{name}},\n\nYou are invited to meet your child\'s teachers at the Parent-Teacher Conference on {{event_date}}.\n\nRegards,\nAdministration' },
+    { id: 7, name: 'Survey Reminder', subject: 'Reminder: survey still open', body: 'Dear {{name}},\n\nOur current school survey is still open for responses. We value your feedback.\n\nRegards,\nAdministration' },
+    { id: 8, name: 'Term Newsletter', subject: 'School newsletter — Term 1 highlights', body: 'Dear {{name}},\n\nRead the Term 1 highlights: exam results, science fair, sports day and upcoming events.\n\nRegards,\nAdministration' }
   ];
-  const audit = [
-    { id: 1, time: new Date().toISOString(), user: 'System', role: 'Admin', action: 'Demo initialized', detail: 'Sample academic and CRM data loaded' },
-    { id: 2, time: addDaysISO(-1) + 'T10:00:00', user: 'Adugna Gizaw', role: 'Admin', action: 'Exam created', detail: 'Midterm Mathematics' },
-    { id: 3, time: addDaysISO(-1) + 'T09:00:00', user: 'Adugna Gizaw', role: 'Admin', action: 'Payment recorded', detail: 'RCPT-1006 for Ruth Girma' }
+
+  /* ---------- surveys with responses ---------- */
+  const studentUserIds = users.filter(u => u.role === 'Student').map(u => u.id);
+  const parentUserIds = users.filter(u => u.role === 'Parent').map(u => u.id);
+  const teacherUserIds = users.filter(u => u.role === 'Teacher').map(u => u.id);
+  const allUserIds = users.map(u => u.id);
+  const surveyTaken = {
+    studentMod3: studentUserIds.filter(id => id % 3 === 0),
+    studentMod4: studentUserIds.filter(id => id % 4 === 1),
+    studentMod5: studentUserIds.filter(id => id % 5 === 2),
+    parentMod3: parentUserIds.filter(id => id % 3 === 1),
+    parentMod2: parentUserIds.filter(id => id % 2 === 0),
+    teacherMod3: teacherUserIds.filter(id => id % 3 === 0),
+    teacherMod2: teacherUserIds.filter(id => id % 2 === 1),
+    allMod5: allUserIds.filter(id => id % 5 === 0)
+  };
+  const surveys = [
+    { id: 1, title: 'Term 1 Teaching & Lab Quality Survey', description: 'Help us improve teaching quality and lab facilities in Term 1.', target: 'Student', category: 'Teaching', active: true, responses: surveyTaken.studentMod3.length, total: studentUserIds.length, questions: ['How would you rate the teaching quality this term?', 'Do you have enough lab time?', 'Which subject needs more practical sessions?', 'What should improve most?'], taken: surveyTaken.studentMod3 },
+    { id: 2, title: 'Parent-Teacher Conference Feedback', description: 'Tell us how the conference worked for you.', target: 'Parent', category: 'Community', active: true, responses: surveyTaken.parentMod3.length, total: parentUserIds.length, questions: ['Was the conference well organized?', 'Did you get useful feedback about your child?', 'What could make future conferences better?'], taken: surveyTaken.parentMod3 },
+    { id: 3, title: 'Curriculum Digital Tools Readiness', description: 'Teacher readiness for digital tools and e-learning.', target: 'Teacher', category: 'IT', active: true, responses: surveyTaken.teacherMod3.length, total: teacherUserIds.length, questions: ['Which digital tools do you use weekly?', 'What training do you need next?', 'How can the IT lab support your lessons?'], taken: surveyTaken.teacherMod3 },
+    { id: 4, title: 'Student Wellbeing Check-in', description: 'A short anonymous wellbeing check-in for all students.', target: 'Student', category: 'Wellbeing', active: true, responses: surveyTaken.studentMod4.length, total: studentUserIds.length, questions: ['How are you feeling this term?', 'Is there anything the school can do to support you?', 'Do you have someone to talk to when you feel stressed?'], taken: surveyTaken.studentMod4 },
+    { id: 5, title: 'School Communication Feedback', description: 'How can we communicate better with families and staff?', target: 'All', category: 'Communication', active: true, responses: surveyTaken.allMod5.length, total: allUserIds.length, questions: ['Which channel works best for you?', 'What information is missing?', 'How often would you like school updates?'], taken: surveyTaken.allMod5 },
+    { id: 6, title: 'Term 1 Transport & Safety Survey', description: 'Feedback on bus routes, pickup times and safety.', target: 'Parent', category: 'Transport', active: false, responses: surveyTaken.parentMod2.length, total: parentUserIds.length, questions: ['Is the bus pickup time convenient?', 'Do you feel your child is safe on the bus?'], taken: surveyTaken.parentMod2 },
+    { id: 7, title: 'Extracurricular Activities Survey', description: 'Help us plan clubs, sport and arts activities for next term.', target: 'Student', category: 'Activities', active: true, responses: surveyTaken.studentMod5.length, total: studentUserIds.length, questions: ['Which club would you like to join?', 'Which sport should we add?', 'How often should clubs meet?'], taken: surveyTaken.studentMod5 },
+    { id: 8, title: 'Staff Workload & Development Survey', description: 'Anonymous feedback on workload and professional development.', target: 'Teacher', category: 'Staff', active: false, responses: surveyTaken.teacherMod2.length, total: teacherUserIds.length, questions: ['How manageable is your current workload?', 'Which training would help you most?'], taken: surveyTaken.teacherMod2 }
   ];
+
+  /* ---------- bulk email history ---------- */
+  const roleCount = (role) => users.filter(u => u.role === role).length;
+  const bulkEmails = [
+    { id: 1, date: isoAt(1, 9, 0), audience: 'All', subject: 'Term 1 report cards are now available', body: 'Dear parents and students, Term 1 report cards are available online under Report Cards.', recipients: users.length },
+    { id: 2, date: isoAt(2, 8, 30), audience: 'Parent', subject: 'Fee payment deadline reminder', body: 'Dear parents, Term 1 fees are due within 20 days. Please contact the accounts office for an installment plan.', recipients: roleCount('Parent') },
+    { id: 3, date: isoAt(4, 10, 15), audience: 'Teacher', subject: 'Term 1 gradebook submission reminder', body: 'Dear teachers, please finalize Term 1 marks by Friday 5:00 PM.', recipients: roleCount('Teacher') },
+    { id: 4, date: isoAt(6, 12, 0), audience: 'Student', subject: 'Science Fair project registration', body: 'Dear students, project registration for the Science Fair closes next week.', recipients: roleCount('Student') },
+    { id: 5, date: isoAt(9, 14, 0), audience: 'All', subject: 'Parent-Teacher Conference schedule', body: 'The Parent-Teacher Conference schedule is now available on the events calendar.', recipients: users.length }
+  ];
+
+  /* ---------- audit trail (most recent first) ---------- */
+  const auditRows = [
+    [0, null, null, 'System', 'Admin', 'Demo initialized', `Full showcase dataset loaded: ${students.length} students, ${teachers.length} teachers, ${parents.length} parents, ${subjects.length} subjects, ${exams.length} exams and ${results.length} results`],
+    [0, 8, 15, 'Adugna Gizaw', 'Admin', 'Report card exported', 'Hanna Tesfaye · 2026/2027 · Term 1'],
+    [0, 8, 5, 'Adugna Gizaw', 'Admin', 'Fees reviewed', 'Term 1 balances for all classes'],
+    [1, 15, 40, 'Adugna Gizaw', 'Admin', 'Bulk email sent', 'Term 1 report cards are now available → All (107 recipients)'],
+    [1, 14, 10, 'Adugna Gizaw', 'Admin', 'Announcement published', 'Report Cards Available Online'],
+    [1, 12, 30, 'Selamawit Bekele', 'Teacher', 'Marks saved', 'Midterm Mathematics — 5 student(s)'],
+    [1, 11, 20, 'Bekele Desta', 'Teacher', 'Attendance saved', `${addDaysISO(-1)} · Grade 8 / A`],
+    [1, 10, 0, 'Adugna Gizaw', 'Admin', 'Exam created', 'Midterm Mathematics'],
+    [1, 9, 30, 'Adugna Gizaw', 'Admin', 'Payment recorded', `${payments[Math.min(5, payments.length - 1)].receipt} · ${money(payments[Math.min(5, payments.length - 1)].amount)} for ${(studentLookup.get(payments[Math.min(5, payments.length - 1)].studentId) || {}).name || 'student'}`],
+    [1, 9, 0, 'Adugna Gizaw', 'Admin', 'Survey created', 'Term 1 Teaching & Lab Quality Survey'],
+    [2, 16, 20, 'Mekdes Alemu', 'Parent', 'Ticket created', 'Bus route change request'],
+    [2, 15, 0, 'Adugna Gizaw', 'Admin', 'Ticket status changed', 'Parent portal login link expired → in_progress'],
+    [2, 13, 45, 'Tigist Haile', 'Teacher', 'Marks saved', 'Final Biology — 5 student(s)'],
+    [2, 11, 5, 'Adugna Gizaw', 'Admin', 'Feedback replied', 'Parent portal clarity'],
+    [2, 10, 0, 'Adugna Gizaw', 'Admin', 'Bulk email sent', 'Fee payment deadline reminder → Parent (34 recipients)'],
+    [2, 9, 10, 'Adugna Gizaw', 'Admin', 'Fee structure added', 'Grade 1 — Tuition (3,300.00)'],
+    [3, 15, 20, 'Abebe Kebede', 'Teacher', 'Attendance saved', `${addDaysISO(-3)} · Grade 11 / A`],
+    [3, 12, 0, 'Adugna Gizaw', 'Admin', 'Announcement published', 'System Maintenance Window'],
+    [3, 10, 30, 'Daniel Tesfaye', 'Student', 'Feedback submitted', 'Career fair speakers'],
+    [3, 9, 15, 'Adugna Gizaw', 'Admin', 'Message sent', 'Report card available → Hanna Tesfaye'],
+    [4, 14, 5, 'Adugna Gizaw', 'Admin', 'Marks published', 'English Midterm — Grade 9'],
+    [4, 12, 40, 'Genet Assefa', 'Teacher', 'Attendance saved', `${addDaysISO(-4)} · Grade 12 / A`],
+    [4, 11, 0, 'Adugna Gizaw', 'Admin', 'Survey closed', 'Term 1 Transport & Safety Survey'],
+    [4, 9, 45, 'Tsegaye Tesfaye', 'Parent', 'Ticket created', 'Parent association room booking'],
+    [5, 16, 0, 'Adugna Gizaw', 'Admin', 'Payment recorded', `${payments[Math.min(11, payments.length - 1)].receipt} · ${money(payments[Math.min(11, payments.length - 1)].amount)} for ${(studentLookup.get(payments[Math.min(11, payments.length - 1)].studentId) || {}).name || 'student'}`],
+    [5, 13, 30, 'Adugna Gizaw', 'Admin', 'Bulk email sent', 'Term 1 gradebook submission reminder → Teacher (12 recipients)'],
+    [5, 10, 15, 'Hiwot Alemayehu', 'Teacher', 'Marks saved', 'Final Civic Education — 5 student(s)'],
+    [6, 15, 10, 'Adugna Gizaw', 'Admin', 'Audit trail reviewed', 'Monthly records audit'],
+    [6, 11, 25, 'Adugna Gizaw', 'Admin', 'Student updated', 'Mariam Bekele — Grade 9 / B'],
+    [7, 9, 5, 'Adugna Gizaw', 'Admin', 'Payment recorded', `${payments[Math.min(17, payments.length - 1)].receipt} · ${money(payments[Math.min(17, payments.length - 1)].amount)} for ${(studentLookup.get(payments[Math.min(17, payments.length - 1)].studentId) || {}).name || 'student'}`],
+    [8, 14, 30, 'Adugna Gizaw', 'Admin', 'Announcement published', 'New Library Books'],
+    [9, 10, 0, 'Adugna Gizaw', 'Admin', 'Fee structure added', 'Grade 9 — Lab Fee (1,115.00)'],
+    [10, 12, 20, 'Genet Assefa', 'Teacher', 'Feedback submitted', 'Chemistry lab gas supply'],
+    [12, 9, 40, 'Adugna Gizaw', 'Admin', 'Backup downloaded', 'school-crm-demo-backup.json'],
+    [14, 16, 0, 'Adugna Gizaw', 'Admin', 'Settings updated', 'General settings changed']
+  ];
+  const audit = auditRows.map(([daysAgo, hour, minute, user, role, action, detail]) => ({ time: daysAgo === 0 && hour == null ? new Date().toISOString() : isoAt(daysAgo, hour, minute), user, role, action, detail }))
+    .sort((a, b) => b.time.localeCompare(a.time))
+    .map((entry, index) => ({ id: index + 1, ...entry }));
+
+  /* ---------- notifications for dashboards ---------- */
+  const notifications = [
+    { id: 1, title: 'Update available', message: 'School CRM v1.1.0 is ready to install from System Updates.', audience: 'Admin', date: isoAt(0, 8, 0), read: false, link: 'system-updates' },
+    { id: 2, title: 'Term 1 report cards published', message: 'Report cards for all 60 students are ready to review, print and export.', audience: 'Admin', date: isoAt(0, 7, 45), read: false, link: 'report-cards' },
+    { id: 3, title: 'Outstanding fee balances', message: 'Several Term 1 balances remain outstanding. Review the fee collection report.', audience: 'Admin', date: isoAt(1, 16, 0), read: false, link: 'fees' },
+    { id: 4, title: '9 open support tickets', message: 'Support tickets are waiting for review or a reply.', audience: 'Admin', date: isoAt(1, 14, 30), read: true, link: 'tickets' },
+    { id: 5, title: 'Marks moderation reminder', message: 'Final marks for all subjects are published. Please review your class averages.', audience: 'Teacher', date: isoAt(1, 13, 0), read: false, link: 'exams' },
+    { id: 6, title: 'Parent-Teacher Conference', message: 'The conference is in two days. Review the schedule and your class list.', audience: 'Teacher', date: isoAt(1, 9, 30), read: false, link: 'events' },
+    { id: 7, title: 'Attendance follow-up', message: 'Three students have attendance below 80% this year. Please follow up with their families.', audience: 'Teacher', date: isoAt(2, 10, 0), read: false, link: 'attendance' },
+    { id: 8, title: 'Term 1 report card ready', message: 'Your Term 1 report card is available. Review your subject performance and progress.', audience: 'Student', date: isoAt(0, 8, 10), read: false, link: 'report-cards' },
+    { id: 9, title: 'Science Fair registration', message: 'Science Fair project registration closes in five days. Sign up with your science teacher.', audience: 'Student', date: isoAt(1, 11, 0), read: false, link: 'events' },
+    { id: 10, title: 'Survey available', message: 'A new wellbeing check-in and extracurricular survey are open for your response.', audience: 'Student', date: isoAt(2, 9, 0), read: true, link: 'surveys' },
+    { id: 11, title: 'Report cards for your children', message: 'Term 1 report cards are available for all three linked students.', audience: 'Parent', date: isoAt(0, 8, 20), read: false, link: 'report-cards' },
+    { id: 12, title: 'Fee payment reminder', message: 'Term 1 fees are due within 20 days. Contact the accounts office for an installment plan.', audience: 'Parent', date: isoAt(1, 15, 0), read: false, link: 'fees' },
+    { id: 13, title: 'Parent-Teacher Conference', message: 'Conference slots are open in two days. Confirm your preferred time with the class teacher.', audience: 'Parent', date: isoAt(2, 12, 0), read: true, link: 'events' },
+    { id: 14, title: 'Attendance update', message: 'Your children\'s attendance summary is available in the parent portal.', audience: 'Parent', date: isoAt(3, 9, 0), read: true, link: 'attendance' }
+  ];
+
   return {
     __v: 2,
+    seedVersion: SEED_VERSION,
     role: 'Admin',
     tab: 'dashboard',
-    settings: { siteName: 'Flipper International School', academicYear: '2026/2027', term: 'Term 1', currency: 'ETB', email: 'admin@flipperschool.edu', enableSurveys: true, enableNotifications: true, enableChat: true },
+    settings: { siteName: 'Flipper International School', academicYear: year, term: 'Term 1', currency: 'ETB', email: 'admin@flipperschool.edu', enableSurveys: true, enableNotifications: true, enableChat: true },
     users, curriculums, classes, subjects, teachers, parents, students, attendance, exams, results,
-    feeStructures, payments, events, surveys, tickets, announcements, messages, feedback, kb, templates, audit, bulkEmails: [],
-    update: defaultUpdateState()
+    feeStructures, payments, events, surveys, tickets, announcements, messages, feedback, kb, templates, audit, bulkEmails,
+    notifications, update: defaultUpdateState()
   };
 }
-
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -264,8 +709,16 @@ function loadState() {
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
 }
-let state = loadState() || seedState();
+const loadedState = loadState();
+let migratedOnLoad = false;
+let state = loadedState || seedState();
+if (loadedState) {
+  const migration = migrateStateIfNeeded(loadedState);
+  state = migration.state;
+  migratedOnLoad = migration.migrated;
+}
 ensureStateShape();
+if (migratedOnLoad) save();
 const editState = {};
 const ui = {
   attendance: { className: '', section: '', date: todayISO() },
@@ -753,6 +1206,40 @@ function shiftCalendar(delta) {
   render();
 }
 
+/* ---------- notifications ---------- */
+function notificationsForRole() {
+  const list = (state.notifications || []).filter(n => n.audience === 'All' || n.audience === state.role);
+  return list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+function unreadNotificationCount() { return notificationsForRole().filter(n => !n.read).length; }
+function notificationCardHtml() {
+  const list = notificationsForRole();
+  const unread = list.filter(n => !n.read).length;
+  return `<div class="card" id="notificationsCard">
+    <div class="card-head"><h2>🔔 Notifications <span class="count">${list.length}</span>${unread ? ' ' + badge(unread + ' unread', 'blue') : ''}</h2>${unread ? `<button class="btn secondary small" onclick="markAllNotificationsRead()">Mark all read</button>` : ''}</div>
+    ${list.length ? list.map(n => `<div class="message-card"${n.read ? '' : ' style="border-left:4px solid var(--blue)"'}><div class="message-head"><strong>${esc(n.title)}</strong><div class="actions">${n.read ? badge('Read', 'green') : badge('Unread', 'blue')}</div></div><div class="muted">${esc(dateTimeNice(n.date))}</div><p style="margin:6px 0 0">${esc(n.message)}</p><div class="actions" style="margin-top:8px">${n.link ? `<button class="btn secondary small" onclick="openNotification(${Number(n.id)})">Open</button>` : ''}${n.read ? '' : `<button class="btn ghost small" onclick="markNotificationRead(${Number(n.id)})">Mark as read</button>`}</div></div>`).join('') : '<div class="empty">No notifications yet.</div>'}
+  </div>`;
+}
+function markNotificationRead(id) {
+  const n = (state.notifications || []).find(x => Number(x.id) === Number(id));
+  if (!n || n.read) return;
+  n.read = true; save(); render();
+}
+function markAllNotificationsRead() {
+  let changed = 0;
+  (state.notifications || []).forEach(n => { if (!n.read && (n.audience === 'All' || n.audience === state.role)) { n.read = true; changed++; } });
+  if (!changed) return;
+  save(); render(); toast('Notifications marked as read.');
+}
+function openNotification(id) {
+  const n = (state.notifications || []).find(x => Number(x.id) === Number(id));
+  if (!n) return;
+  if (!n.read) { n.read = true; save(); }
+  const item = n.link ? findNavItem(n.link) : null;
+  if (item && itemAllowed(item)) { go(item.id); return; }
+  render();
+}
+
 /* ---------- dashboards ---------- */
 function renderDashboard() {
   if (state.role === 'Student' || state.role === 'Parent') return renderPortalDashboard();
@@ -802,7 +1289,8 @@ function renderAdminDashboard() {
     <div class="grid-2">
       <div class="card"><h2>Survey participation</h2>${barList(activeSurveys.map(s => ({ label: s.title, value: s.responses, max: s.total || 1, display: `${s.responses}/${s.total}`, color: 'purple' })))}</div>
       <div class="card"><h2>Recent activity</h2>${recentAudit.length ? `<div class="table-wrap"><table><thead><tr><th>User</th><th>Action</th><th>When</th></tr></thead><tbody>${recentAudit.map(a => `<tr><td>${esc(a.user)}</td><td><strong>${esc(a.action)}</strong><div class="muted">${esc(a.detail || '')}</div></td><td class="muted">${esc(dateNice(String(a.time).slice(0, 10)))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity yet.</div>'}</div>
-    </div>`;
+    </div>
+    ${notificationCardHtml()}`;
 }
 function renderTeacherDashboard() {
   const t = currentTeacher();
@@ -813,7 +1301,8 @@ function renderTeacherDashboard() {
   const today = todayISO();
   const todayAtt = state.attendance.filter(a => a.date === today && classes.includes(a.className));
   const attRate = todayAtt.length ? pct(todayAtt.filter(a => ['present', 'late', 'excused'].includes(a.status)).length, todayAtt.length) + '%' : '—';
-  const upcomingExams = state.exams.filter(e => classes.includes(e.className)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const classExams = state.exams.filter(e => classes.includes(e.className) && subs.some(s => Number(s.id) === Number(e.subjectId)));
+  const upcomingExams = classExams.filter(e => e.date >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const upcoming = state.events.filter(e => e.startDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, 4);
   const anns = state.announcements.filter(a => a.audience === 'All' || a.audience === 'Teacher').slice(0, 4);
   const quick = `<button class="btn secondary small" onclick="go('attendance')">🗓️ Mark Attendance</button><button class="btn secondary small" onclick="go('exams')">📝 Enter Marks</button><button class="btn secondary small" onclick="go('surveys')">📋 Surveys</button><button class="btn secondary small" onclick="go('students')">🎓 Students</button>`;
@@ -824,7 +1313,7 @@ function renderTeacherDashboard() {
       ${statCard('My Subjects', subs.length, subs.map(s => s.name).join(', ') || '—', 'purple')}
       ${statCard('My Students', myStudents.length, 'Across my classes', 'green')}
       ${statCard('Attendance Today', attRate, `${todayAtt.length} records`, 'teal')}
-      ${statCard('Upcoming Exams', upcomingExams.filter(e => e.date >= today).length, 'For my classes', 'amber')}
+      ${statCard('Upcoming Exams', upcomingExams.length, 'For my classes', 'amber')}
     </div>
     <div class="grid-2">
       <div class="card"><h2>My subjects</h2>${subs.length ? `<div class="table-wrap"><table><thead><tr><th>Subject</th><th>Code</th><th>Classes</th></tr></thead><tbody>${subs.map(s => `<tr><td><strong>${esc(s.name)}</strong></td><td>${esc(s.code || '—')}</td><td>${(s.classes || []).map(c => `<span class="chip">${esc(c)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No subjects assigned.</div>'}</div>
@@ -833,7 +1322,8 @@ function renderTeacherDashboard() {
     <div class="grid-2">
       <div class="card"><h2>Upcoming events</h2>${upcoming.length ? `<ul class="event-list">${upcoming.map(e => `<li><div class="event-date">${esc(dateNice(e.startDate).replace(/,.*$/, ''))}</div><div><strong>${esc(e.title)}</strong><div class="muted">${esc(e.description || '')}</div></div></li>`).join('')}</ul>` : '<div class="empty">No upcoming events.</div>'}</div>
       <div class="card"><h2>Announcements</h2>${anns.length ? anns.map(a => `<div class="message-card"><div class="message-head"><strong>${esc(a.title)}</strong>${badge(a.audience, 'purple')}</div><div class="muted">${esc(dateNice(a.date))}</div><p style="margin:6px 0 0">${esc(a.body)}</p></div>`).join('') : '<div class="empty">No announcements.</div>'}</div>
-    </div>`;
+    </div>
+    ${notificationCardHtml()}`;
 }
 function renderPortalDashboard() {
   const ids = linkedStudentIds();
@@ -865,7 +1355,8 @@ function renderPortalDashboard() {
       <div class="card"><h2>Recent results</h2>${recentResults.length ? `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Grade</th></tr></thead><tbody>${recentResults.map(x => { const s = studentById(x.r.studentId); const p = pct(Number(x.r.marks), Number(x.e.maxMarks) || 100); return `<tr><td>${esc(s ? s.name : '—')}</td><td><strong>${esc(x.e.name)}</strong><div class="muted">${esc(dateNice(x.e.date))}</div></td><td>${esc(x.r.marks)} / ${esc(x.e.maxMarks)}</td><td>${badge(x.r.grade || grade(p), x.r.grade === 'F' ? 'red' : 'green')}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No results published yet.</div>'}</div>
       <div class="card"><h2>Upcoming events</h2>${upcoming.length ? `<ul class="event-list">${upcoming.map(e => `<li><div class="event-date">${esc(dateNice(e.startDate).replace(/,.*$/, ''))}</div><div><strong>${esc(e.title)}</strong><div class="muted">${esc(e.description || '')}</div></div></li>`).join('')}</ul>` : '<div class="empty">No upcoming events.</div>'}</div>
     </div>
-    <div class="card"><h2>Announcements</h2>${anns.length ? anns.map(a => `<div class="message-card"><div class="message-head"><strong>${esc(a.title)}</strong>${badge(a.audience, 'purple')}</div><div class="muted">${esc(dateNice(a.date))}</div><p style="margin:6px 0 0">${esc(a.body)}</p></div>`).join('') : '<div class="empty">No announcements.</div>'}</div>`;
+    <div class="card"><h2>Announcements</h2>${anns.length ? anns.map(a => `<div class="message-card"><div class="message-head"><strong>${esc(a.title)}</strong>${badge(a.audience, 'purple')}</div><div class="muted">${esc(dateNice(a.date))}</div><p style="margin:6px 0 0">${esc(a.body)}</p></div>`).join('') : '<div class="empty">No announcements.</div>'}</div>
+    ${notificationCardHtml()}`;
 }
 
 /* ---------- attendance ---------- */
@@ -1013,6 +1504,17 @@ function renderExamsPage() {
     { key: 'year', label: 'Academic year' }
   ];
   const defaults = { type: 'Midterm', maxMarks: 100, term: state.settings.term, year: state.settings.academicYear };
+  const examStats = new Map();
+  const resultExamMap = new Map(state.exams.map(e => [Number(e.id), e]));
+  state.results.forEach(r => {
+    const exam = resultExamMap.get(Number(r.examId));
+    if (!exam) return;
+    const entry = examStats.get(Number(exam.id)) || { count: 0, sum: 0 };
+    entry.count++;
+    entry.sum += Number(r.marks) / (Number(exam.maxMarks) || 100) * 100;
+    examStats.set(Number(exam.id), entry);
+  });
+  const scopedResultCount = exams.reduce((sum, e) => sum + ((examStats.get(Number(e.id)) || {}).count || 0), 0);
   let marksHtml = '';
   if (selected) {
     const students = state.students.filter(s => s.className === selected.className && (!selected.section || s.section === selected.section));
@@ -1022,7 +1524,7 @@ function renderExamsPage() {
   return `
     ${pageHead('Exams & Results', 'Create exams, enter marks and publish grades to the student portal.', `<button class="btn secondary small" onclick="go('subjects')">📘 Subjects</button>`)}
     ${state.role === 'Admin' ? `<div class="card"><h2>Create Exam</h2><form class="form-grid" onsubmit="saveExam(event)">${examFields.map(f => renderField(f, defaults[f.key] || '')).join('')}<div class="form-actions"><button class="btn success" type="submit">Create Exam</button></div></form></div>` : ''}
-    <div class="card"><h2>Exams <span class="count">${exams.length}</span></h2>${exams.length ? `<div class="table-wrap"><table><thead><tr><th>Exam</th><th>Class</th><th>Subject</th><th>Date</th><th>Results</th><th>Average</th><th>Actions</th></tr></thead><tbody>${exams.map(e => { const rs = state.results.filter(r => Number(r.examId) === Number(e.id)); const avg = rs.length ? Math.round(rs.reduce((s, r) => s + Number(r.marks) / (Number(e.maxMarks) || 100) * 100, 0) / rs.length) + '%' : '—'; return `<tr><td><strong>${esc(e.name)}</strong><div class="muted">${esc(e.type)} · ${esc(e.term)} · ${esc(e.year)}</div></td><td>${esc(e.className)}${e.section ? ' / ' + esc(e.section) : ''}</td><td>${esc(subjectName(e.subjectId))}</td><td>${esc(dateNice(e.date))}</td><td>${badge(rs.length + ' entered', 'blue')}</td><td>${avg}</td><td><div class="actions"><button class="btn secondary small" onclick="openExam(${Number(e.id)})">Marks</button>${state.role === 'Admin' ? `<button class="btn danger small" onclick="deleteExam(${Number(e.id)})">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No exams yet.</div>'}</div>
+    <div class="card"><h2>Exams <span class="count">${exams.length}</span></h2><div class="muted" style="margin-bottom:8px">Showing all ${exams.length} exam(s) in scope with ${scopedResultCount} published result(s). Enter marks from any exam row.</div>${exams.length ? `<div class="table-wrap"><table><thead><tr><th>Exam</th><th>Class</th><th>Subject</th><th>Date</th><th>Results</th><th>Average</th><th>Actions</th></tr></thead><tbody>${exams.map(e => { const stats = examStats.get(Number(e.id)) || { count: 0, sum: 0 }; const avg = stats.count ? Math.round(stats.sum / stats.count) + '%' : '—'; return `<tr><td><strong>${esc(e.name)}</strong><div class="muted">${esc(e.type)} · ${esc(e.term)} · ${esc(e.year)}</div></td><td>${esc(e.className)}${e.section ? ' / ' + esc(e.section) : ''}</td><td>${esc(subjectName(e.subjectId))}</td><td>${esc(dateNice(e.date))}</td><td>${badge(stats.count + ' entered', 'blue')}</td><td>${avg}</td><td><div class="actions"><button class="btn secondary small" onclick="openExam(${Number(e.id)})">Marks</button>${state.role === 'Admin' ? `<button class="btn danger small" onclick="deleteExam(${Number(e.id)})">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No exams yet.</div>'}</div>
     ${marksHtml}`;
 }
 function renderResultsPage() {
@@ -1448,8 +1950,26 @@ function renderReportsPage() {
   const year = state.settings.academicYear;
   let expected = 0, paid = 0;
   students.forEach(s => { const f = feeSummary(s, year); expected += f.total; paid += f.paid; });
-  const classBars = state.classes.filter(c => scopeClasses.includes(c.name)).map(c => ({ label: c.name, value: state.students.filter(s => s.className === c.name).length, max: Math.max(1, state.students.length), color: 'blue' }));
-  const examBars = state.exams.filter(e => scopeClasses.includes(e.className)).map(e => { const rs = state.results.filter(r => Number(r.examId) === Number(e.id)); const avg = rs.length ? Math.round(rs.reduce((s, r) => s + Number(r.marks) / (Number(e.maxMarks) || 100) * 100, 0) / rs.length) : 0; return { label: e.name, value: avg, max: 100, display: avg + '%', color: 'purple' }; });
+  const classCountRows = state.classes.filter(c => scopeClasses.includes(c.name)).map(c => ({ label: c.name, value: state.students.filter(s => s.className === c.name).length, color: 'blue' }));
+  const maxClassCount = Math.max(1, ...classCountRows.map(row => row.value));
+  const classBars = classCountRows.map(row => ({ ...row, max: maxClassCount }));
+  const scopeSubjectIds = state.role === 'Admin' ? null : new Set(state.subjects.filter(s => Number(s.teacherId) === Number((currentTeacher() || {}).id)).map(s => Number(s.id)));
+  const reportExamMap = new Map(state.exams.map(e => [Number(e.id), e]));
+  const subjectStats = new Map();
+  state.results.forEach(r => {
+    const exam = reportExamMap.get(Number(r.examId));
+    if (!exam || !scopeClasses.includes(exam.className)) return;
+    if (scopeSubjectIds && !scopeSubjectIds.has(Number(exam.subjectId))) return;
+    const key = Number(exam.subjectId);
+    const entry = subjectStats.get(key) || { sum: 0, count: 0 };
+    entry.sum += Number(r.marks) / (Number(exam.maxMarks) || 100) * 100;
+    entry.count++;
+    subjectStats.set(key, entry);
+  });
+  const examBars = [...subjectStats.entries()].map(([subjectId, entry]) => {
+    const avg = Math.round(entry.sum / entry.count);
+    return { label: subjectName(subjectId), value: avg, max: 100, display: avg + '% · ' + entry.count + ' marks', color: 'purple' };
+  }).sort((a, b) => b.value - a.value);
   const surveyBars = state.surveys.filter(s => s.active).map(s => ({ label: s.title, value: s.responses, max: s.total || 1, display: `${s.responses}/${s.total}`, color: 'teal' }));
   const ticketCounts = TICKET_STATUSES.map(st => ({ label: st.replace('_', ' '), value: state.tickets.filter(t => t.status === st).length, max: Math.max(1, state.tickets.length), color: st === 'resolved' ? 'green' : st === 'open' ? 'blue' : 'amber' }));
   const totalAtt = att.length || 1;
@@ -1470,7 +1990,7 @@ function renderReportsPage() {
     </div>
     <div class="grid-2">
       <div class="card"><h2>Fee collection</h2>${barList([{ label: 'Collected', value: paid, max: expected || 1, display: money(paid), color: 'green' }, { label: 'Outstanding', value: Math.max(0, expected - paid), max: expected || 1, display: money(Math.max(0, expected - paid)), color: 'red' }])}<div class="muted">Academic year ${esc(year)}</div></div>
-      <div class="card"><h2>Exam averages</h2>${barList(examBars)}</div>
+      <div class="card"><h2>Exam averages by subject</h2>${barList(examBars)}<div class="muted">Average percentage across all published exams in scope.</div></div>
     </div>
     <div class="grid-2">
       <div class="card"><h2>Survey participation</h2>${barList(surveyBars)}</div>
@@ -1499,11 +2019,12 @@ function importBackup() {
     const obj = JSON.parse(el.value);
     if (!obj || typeof obj !== 'object' || !Array.isArray(obj.students) || !Array.isArray(obj.users)) throw new Error('Invalid backup');
     obj.__v = 2; obj.role = obj.role || 'Admin'; obj.tab = obj.tab || 'dashboard';
-    state = obj;
+    const migration = migrateStateIfNeeded(obj);
+    state = migration.state;
     ensureStateShape();
     cancelUpdateSimulation();
     ui.reportCards = { studentId: null, year: '', term: '', termSet: false };
-    save(); render(); toast('Demo data imported.');
+    save(); render(); toast(migration.migrated ? 'Legacy backup upgraded to the full showcase dataset.' : 'Demo data imported.');
   } catch (e) { toast('That is not a valid demo backup.'); }
 }
 function resetDemo() {
@@ -1693,6 +2214,17 @@ function reportData(student, year, term) {
     })
     .sort((a, b) => String((a.exam || {}).date || '').localeCompare(String((b.exam || {}).date || '')) || Number(a.exam.id) - Number(b.exam.id));
   const overall = averageOf(rows.map(row => row.pct));
+  const termMap = new Map();
+  rows.forEach(row => {
+    const termLabel = row.exam.term || 'Other';
+    const entry = termMap.get(termLabel) || { term: termLabel, sum: 0, count: 0 };
+    entry.sum += row.pct;
+    entry.count++;
+    termMap.set(termLabel, entry);
+  });
+  const termAverages = [...termMap.values()].map(entry => ({ term: entry.term, avg: round1(entry.sum / entry.count), count: entry.count }));
+  const trendDelta = termAverages.length >= 2 ? round1(termAverages[termAverages.length - 1].avg - termAverages[0].avg) : null;
+  const trend = trendDelta == null ? null : { delta: trendDelta, label: trendDelta >= 2 ? 'Improving' : trendDelta <= -2 ? 'Declining' : 'Steady', from: termAverages[0], to: termAverages[termAverages.length - 1] };
   const classStudents = state.students.filter(s => s.className === student.className);
   const classExamIds = new Set(state.exams.filter(e => e.className === student.className && (!year || e.year === year) && (!term || e.term === term)).map(e => Number(e.id)));
   const peers = classStudents.map(s => {
@@ -1732,7 +2264,8 @@ function reportData(student, year, term) {
   const focus = assessedSubjects.filter(row => row.avg < 70 || (row.classAvg != null && row.avg <= row.classAvg - 5)).sort((a, b) => a.avg - b.avg).slice(0, 3);
   return {
     student, year, term, rows, overall, classAverage, rank, classSize: classStudents.length, assessedCount: assessedPeers.length,
-    subjectRows, assessedSubjects, unassessedSubjects, attCounts, attTotal, attRate, attRows, strengths, focus, standing: reportStanding(overall)
+    subjectRows, assessedSubjects, unassessedSubjects, attCounts, attTotal, attRate, attRows, strengths, focus,
+    termAverages, trend, standing: reportStanding(overall)
   };
 }
 function subjectRowHtml(row) {
@@ -1757,13 +2290,35 @@ function subjectSectionHtml(d) {
     ${d.assessedSubjects.length ? `<div class="muted rc-section-note">Subject averages use the published exams in ${esc(reportPeriodLabel(d.year, d.term))}; class averages use students in the same class and exam group.</div>` : ''}
   </div>`;
 }
-function reportProgressSvg(rows) {
+function reportProgressItems(d) {
+  if (d.rows.length > 16 && d.termAverages.length > 1) {
+    return {
+      aggregated: true,
+      items: d.termAverages.map(term => {
+        const termRows = d.rows.filter(row => (row.exam.term || 'Other') === term.term);
+        const classValues = termRows.map(row => row.classAvg).filter(value => value != null);
+        return { pct: term.avg, classAvg: averageOf(classValues), labels: [term.term, term.count + ' exam' + (term.count === 1 ? '' : 's'), ''], title: term.term + ' average across ' + term.count + ' exam' + (term.count === 1 ? '' : 's') };
+      })
+    };
+  }
+  const compact = d.rows.length > 5;
+  return {
+    aggregated: false,
+    items: d.rows.map(row => {
+      const subjectLabel = compact ? ((subjectById(row.exam.subjectId) || {}).code || truncateText(subjectName(row.exam.subjectId), 7)) : truncateText(subjectName(row.exam.subjectId), 13);
+      const dateLabel = dateNice(row.exam.date).replace(/, \d{4}$/, '');
+      const typeLabel = compact ? '' : truncateText((row.exam.type || 'Exam') + (row.exam.section ? ' · ' + row.exam.section : ''), 15);
+      return { pct: row.pct, classAvg: row.classAvg, labels: compact ? [subjectLabel, dateLabel, ''] : [subjectLabel, typeLabel, dateLabel], title: row.exam.name };
+    })
+  };
+}
+function reportProgressSvg(items) {
   const width = 680, height = 252, padL = 34, padR = 16, padT = 28, padB = 62;
   const plotW = width - padL - padR, plotH = height - padT - padB;
-  const count = rows.length;
+  const count = items.length;
   if (!count) return '';
   const band = plotW / count;
-  const barW = count === 1 ? 42 : Math.min(34, Math.max(10, (band - 18) / 2 - 4));
+  const barW = count === 1 ? 42 : Math.min(34, Math.max(9, (band - 20) / 2 - 4));
   const gap = 6;
   let svg = `<svg class="rc-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Student marks compared with class averages across exams" preserveAspectRatio="xMidYMid meet">`;
   [0, 25, 50, 75, 100].forEach(value => {
@@ -1773,28 +2328,31 @@ function reportProgressSvg(rows) {
   });
   svg += `<line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1"/>`;
   const points = [];
-  rows.forEach((row, index) => {
+  items.forEach((item, index) => {
     const center = padL + band * (index + 0.5);
-    const studentPct = Math.max(0, Math.min(100, row.pct));
+    const studentPct = Math.max(0, Math.min(100, item.pct));
     const studentX = center - gap / 2 - barW;
     const studentH = Math.max(2, studentPct / 100 * plotH);
     const studentY = padT + plotH - studentH;
-    svg += `<rect x="${studentX.toFixed(1)}" y="${studentY.toFixed(1)}" width="${barW.toFixed(1)}" height="${studentH.toFixed(1)}" rx="3" fill="#2563eb"><title>${esc(row.exam.name)}: ${fmtPct(row.pct)}</title></rect>`;
-    if (row.classAvg != null) {
-      const classPct = Math.max(0, Math.min(100, row.classAvg));
+    svg += `<rect x="${studentX.toFixed(1)}" y="${studentY.toFixed(1)}" width="${barW.toFixed(1)}" height="${studentH.toFixed(1)}" rx="3" fill="#2563eb"><title>${esc(item.title)}: ${fmtPct(item.pct)}</title></rect>`;
+    if (item.classAvg != null) {
+      const classPct = Math.max(0, Math.min(100, item.classAvg));
       const classX = center + gap / 2;
       const classH = Math.max(1, classPct / 100 * plotH);
       const classY = padT + plotH - classH;
-      svg += `<rect x="${classX.toFixed(1)}" y="${classY.toFixed(1)}" width="${barW.toFixed(1)}" height="${classH.toFixed(1)}" rx="3" fill="#cbd5e1"><title>${esc(row.exam.name)} class average: ${fmtPct(row.classAvg)}</title></rect>`;
+      svg += `<rect x="${classX.toFixed(1)}" y="${classY.toFixed(1)}" width="${barW.toFixed(1)}" height="${classH.toFixed(1)}" rx="3" fill="#cbd5e1"><title>${esc(item.title)} class average: ${fmtPct(item.classAvg)}</title></rect>`;
     }
-    svg += `<text x="${(studentX + barW / 2).toFixed(1)}" y="${(studentY - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">${fmtPct(row.pct)}</text>`;
+    svg += `<text x="${(studentX + barW / 2).toFixed(1)}" y="${(studentY - 6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">${fmtPct(item.pct)}</text>`;
     points.push({ x: studentX + barW / 2, y: studentY });
-    const subjectLabel = truncateText(subjectName(row.exam.subjectId), 13);
-    const dateLabel = dateNice(row.exam.date).replace(/, \d{4}$/, '');
-    const typeLabel = truncateText((row.exam.type || 'Exam') + (row.exam.section ? ' · ' + row.exam.section : ''), 15);
-    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 17).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">${esc(subjectLabel)}</text>`;
-    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 30).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64748b">${esc(typeLabel)}</text>`;
-    svg += `<text x="${center.toFixed(1)}" y="${(padT + plotH + 43).toFixed(1)}" text-anchor="middle" font-size="9" fill="#94a3b8">${esc(dateLabel)}</text>`;
+    const labels = item.labels || [];
+    labels.forEach((label, lineIndex) => {
+      if (!label) return;
+      const y = padT + plotH + 17 + lineIndex * 13;
+      const size = lineIndex === 0 ? 9.5 : 9;
+      const weight = lineIndex === 0 ? ' font-weight="600"' : '';
+      const fill = lineIndex === 0 ? '#475569' : lineIndex === 1 ? '#64748b' : '#94a3b8';
+      svg += `<text x="${center.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="${size}"${weight} fill="${fill}">${esc(label)}</text>`;
+    });
   });
   if (points.length > 1) svg += `<polyline points="${points.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="none" stroke="#1d4ed8" stroke-width="2" opacity="0.6"/>`;
   points.forEach(p => { svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="#fff" stroke="#1d4ed8" stroke-width="2"/>`; });
@@ -1827,9 +2385,13 @@ function attendanceCardHtml(d) {
   </div>`;
 }
 function progressCardHtml(d) {
+  const progress = reportProgressItems(d);
+  let note = '';
+  if (progress.aggregated) note = `${esc(reportPeriodLabel(d.year, d.term))} · term averages across ${d.rows.length} published exams · each bar compares the student with the class average.`;
+  else if (d.rows.length) note = `${esc(reportPeriodLabel(d.year, d.term))} · ${d.rows.length} published exam${d.rows.length === 1 ? '' : 's'} · each bar shows the percentage of that exam's maximum marks.${d.rows.length > 5 ? ' Subject codes are used on the axis.' : ''}`;
   return `<div class="card rc-section" id="rc-progress">
     <div class="card-head"><h2>📈 Progress across exams</h2><div class="rc-legend"><span><i class="rc-swatch blue"></i> Student</span><span><i class="rc-swatch grey"></i> Class average</span></div></div>
-    ${d.rows.length ? `<div class="rc-chart-wrap">${reportProgressSvg(d.rows)}</div><div class="muted">${esc(reportPeriodLabel(d.year, d.term))} · ${d.rows.length} published exam${d.rows.length === 1 ? '' : 's'} · each bar shows the percentage of that exam's maximum marks.</div>` : '<div class="empty">No published exams in this period yet.</div>'}
+    ${d.rows.length ? `<div class="rc-chart-wrap">${reportProgressSvg(progress.items)}</div><div class="muted">${note}</div>` : '<div class="empty">No published exams in this period yet.</div>'}
   </div>`;
 }
 function reportNarrative(d, student, period) {
@@ -1842,9 +2404,16 @@ function reportNarrative(d, student, period) {
   }
   let text = `${first} recorded an overall average of ${fmtPct(d.overall)} (grade ${grade(d.overall)}) across ${d.rows.length} published exam${d.rows.length === 1 ? '' : 's'} in ${period}.`;
   if (d.rank && d.classAverage != null) text += ` ${first} ranks ${ordinal(d.rank)} of ${d.assessedCount} assessed student${d.assessedCount === 1 ? '' : 's'} in ${student.className}; this class rank is measured against a class average of ${fmtPct(d.classAverage)}.`;
-  if (top) text += ` The strongest result is ${top.subject.name} at ${fmtPct(top.avg)} (grade ${grade(top.avg)}), ${reportDeltaText(top.avg, top.classAvg)}.`;
+  if (top) {
+    const topLabel = top.avg >= 60 && (top.classAvg == null || top.avg >= top.classAvg - 5) ? 'The strongest result is' : 'The highest-scoring subject is';
+    text += ` ${topLabel} ${top.subject.name} at ${fmtPct(top.avg)} (grade ${grade(top.avg)}), ${reportDeltaText(top.avg, top.classAvg)}.`;
+  }
   if (focus) text += ` ${focus.subject.name} needs the most attention at ${fmtPct(focus.avg)} (grade ${grade(focus.avg)}), ${reportDeltaText(focus.avg, focus.classAvg)}; short, regular practice and a check-in with the subject teacher are recommended.`;
   else if (d.assessedSubjects.length) text += ' No subject is currently flagged for concern, so continuing the current study routine is encouraged.';
+  if (d.trend) {
+    const direction = d.trend.delta >= 2 ? 'an improving trend' : d.trend.delta <= -2 ? 'a declining trend' : 'steady progress';
+    text += ` Across the year, the term average moved from ${fmtPct(d.trend.from.avg)} in ${d.trend.from.term} to ${fmtPct(d.trend.to.avg)} in ${d.trend.to.term}, showing ${direction}.`;
+  }
   if (d.attTotal) text += ` Attendance for the academic year is ${fmtPct(d.attRate)} (${d.attCounts.absent} absence${d.attCounts.absent === 1 ? '' : 's'} from ${d.attTotal} recorded day${d.attTotal === 1 ? '' : 's'}).`;
   else text += ' No attendance records are available for this academic year yet.';
   return text;
@@ -1864,6 +2433,7 @@ function analysisCardHtml(d) {
       <span><strong>Class Average:</strong> ${fmtPct(d.classAverage)}</span>
       <span><strong>Attendance:</strong> ${fmtPct(d.attRate)}</span>
       <span><strong>Period:</strong> ${esc(period)}</span>
+      ${d.trend ? `<span><strong>Trend:</strong> ${esc(d.trend.label)} (${fmtPct(d.trend.from.avg)} → ${fmtPct(d.trend.to.avg)})</span>` : ''}
     </div>
     <div class="muted rc-standing-note">Class rank and class average use students in the same class with published results in this period.</div>
     <div class="rc-two-col">
@@ -2475,3 +3045,4 @@ document.addEventListener('keydown', e => {
   else if (ui.updates.prompt) dismissUpdatePrompt();
 });
 render();
+if (migratedOnLoad) toast('Demo data upgraded to the full 60-student showcase dataset.');

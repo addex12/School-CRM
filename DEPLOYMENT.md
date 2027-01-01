@@ -11,6 +11,7 @@ the same installer is even quicker.
 > 3. Upload the app (or the release ZIP) into the subdomain document root and extract it.
 > 4. Open `https://your-subdomain/install.php`, enter the database + admin details, and click **Install School CRM**.
 > 5. Sign in at `https://your-subdomain/login.php`.
+> 6. Optional: open **Settings → Sample Data → Load full sample data** to showcase every module with 60 students, all grades/subjects, marks, attendance, fees and CRM content (see section 9).
 >
 > The installer writes `.env`, imports the database, adds starter classes/subjects, creates your admin account, and locks itself.
 
@@ -21,7 +22,7 @@ the same installer is even quicker.
 - A subdomain pointing at your hosting account — for example `schoolcrm.eleganceict.com`.
 - PHP **8.2 or newer** with `pdo_mysql` (the installer checks this for you).
 - An **empty** MySQL/MariaDB database and a database user with access to it.
-- Apache with `mod_rewrite` and `.htaccess` support (standard on cPanel). On Nginx, see section 10.
+- Apache with `mod_rewrite` and `.htaccess` support (standard on cPanel). On Nginx, see section 11.
 
 No Composer install is needed on the server: the repository already contains the
 `vendor/` folder.
@@ -192,6 +193,7 @@ Useful flags:
 6. In **Admin → Backup**, create a backup and try downloading it; backups are served through an authenticated admin endpoint, not a public folder.
 7. Open **Students → Report Cards**, choose a student and confirm charts, analysis, **Print / Save PDF** and **Download CSV** work. Sign in as a student/parent/teacher in another browser (or window) and confirm they see **Report Card** in the portal nav scoped to their own/linked/assigned students.
 8. Open **Settings → System Updates** and click **Check now**. A configured repository should report the latest commit and offer **Update now** when it differs; the admin popup appears on other admin pages when an update is available.
+9. Optional: prepare a separate demo database and follow section 9 to load the showcase dataset. Never enable the demo loader against production.
 
 ---
 
@@ -250,6 +252,11 @@ commits and update itself from the admin area:
    your own fork. Unauthenticated GitHub API checks are limited to 60 per hour;
    the cache keeps normal usage well below that.
 
+The updater only applies schema migrations and the small starter seed
+(`database/seeds/insert_common_classes.sql`). It never loads the showcase
+sample dataset automatically — use **Settings → Sample Data** or
+`php scripts/seed_demo_data.php` when you want it (section 9).
+
 > **Upgrading a site installed before the auto-updater existed**
 >
 > A site uploaded from an older bundle does not contain the updater or report
@@ -289,7 +296,109 @@ schema changes in a new migration file instead of changing `db.sql` alone.
 
 ---
 
-## 9. Manual fallback (if you cannot use the installer)
+## 9. Load full sample data (showcase every feature)
+
+The sample-data loader is optional and is **not run automatically** by the
+installer or updater. It is intended only for a separate demonstration
+database, not for staging or production databases containing real school data.
+
+### Before you start
+
+- If your current upload predates **Settings → Sample Data**, upload the latest
+  release bundle once and extract it over the existing files (keep `.env`,
+  `uploads/`, `backups/` and `logs/`). See section 8.
+- The loader is disabled by default. It requires `DEMO_DATA_ENABLED=1`, an
+  exact `DEMO_DATABASE_NAME` match, a database name with a delimited `demo`
+  segment, and a unique `DEMO_DATA_PASSWORD` of at least 16 characters.
+- Configure a separate database and app instance first. Never enable the
+  loader against a production database or real school data.
+- The loader is idempotent and avoids overwriting existing marks, attendance,
+  fee structures and payments. `reset` removes only rows recorded in its
+  generated-record manifest; unrelated rows are not targeted.
+- It selects the academic year whose dates include today (creating the natural
+  September–June year when needed) so attendance and report cards line up
+  immediately.
+- For the web route you must be signed in as an administrator. For the CLI route
+  the site's `.env` (or `DB_*` environment variables) must be in place.
+
+### Setup, load, verify and reset
+
+1. Create a separate demo database, for example `school_crm_demo`, and point a
+   dedicated School CRM app instance at it.
+2. Set `DEMO_DATA_ENABLED=1`, `DEMO_DATABASE_NAME=school_crm_demo`, and a
+   unique `DEMO_DATA_PASSWORD` (at least 16 characters) in that demo app's
+   environment. Keep secrets out of source control.
+3. Load data via the admin **Settings → Sample Data** page or CLI:
+
+```bash
+php scripts/seed_demo_data.php seed
+```
+
+4. Verify counts with `php scripts/seed_demo_data.php verify`, then inspect
+   dashboards, filters and report cards.
+5. To clean up the demo dataset, run `php scripts/seed_demo_data.php reset`.
+   Only manifest-tracked generated rows are deleted.
+
+### What gets created
+
+- **60 students** across **Grade 1–12** (5 per class; every section A/B/C populated)
+- **One qualified teacher per configured subject** (12 in a fresh install,
+  assigned to all 12 grades) and **34 parents**; every student is linked to at least one guardian, and
+  `parent1` has three children in Grades 1, 5 and 9
+- **Every configured subject × 3 terms** for every student (432 exams and
+  2,160 marks with the 12 default subjects)
+- Up to **48 recent school days** of attendance per student (2,880 records when
+  the school year is well underway; fewer right at the start of a year)
+- **60 fee structures** and roughly **100–240 payments** depending on how many
+  terms are already due — some students paid in full, others have partial or
+  outstanding balances
+- CRM content: announcements (including public notices), events, messages,
+  notifications, support tickets with replies, knowledge base articles,
+  feedback, email templates, surveys with fields/responses and sample
+  audit/activity/system logs
+
+### Demo sign-in accounts
+
+Every generated account uses the password in `DEMO_DATA_PASSWORD` and an email
+ending in the reserved `@school-crm.example.test` domain. On a fresh demo site:
+
+| Role | Username | Notes |
+| --- | --- | --- |
+| Teacher | `selamawit` | English — teaches all 12 grades |
+| Parent | `parent.alemayehu` | Children in Grades 1, 5 and 9 (`abel`, `fikir`, `mikias`) |
+| Student | `abel` | Grade 1 |
+| Student | `mikias` | Grade 9 (linked to `parent.alemayehu`) |
+| Student | `tadesse` | Grade 12 |
+
+If a readable username is already taken on your site, the loader automatically
+adds a `.demo` suffix; the **Sample Data** page always shows the actual
+usernames. Administrators keep using their existing account and password.
+
+### Verify after loading
+
+1. **Students** shows 60 demo learners across Grade 1–12; **Parents** shows 34
+   guardians (including `parent.alemayehu` with 3 children).
+2. **Attendance** shows today's records (on a weekday), **Exams & Results**
+   shows 432 exams and **Fees & Payments** shows collected vs. outstanding totals.
+3. **Report Cards** open rich reports for `abel`, `mikias` and `tadesse`; sign in
+   as `selamawit` (teacher, all grades) and `parent.alemayehu` (3 children) to
+   confirm scoped access and charts/CSV/print.
+4. **Events**, **Announcements**, **Messages**, **Tickets**, **Knowledge Base**,
+   **Feedback**, **Surveys** and **Reports** show the seeded content. Public
+   announcements also appear on the login page.
+
+### After the showcase
+
+- Demo accounts are normal accounts. When you no longer need them, disable or
+  delete them from **Users** and remove demo content before entering real school
+  records. Keep a database backup first (Admin → Backup).
+- To verify the loader locally or in CI: `php tests/demo_data_test.php` (offline
+  logic) and `php tests/demo_data_db_test.php` (MySQL checks: seeds twice,
+  verifies volumes, relationships, report-card access and idempotency).
+
+---
+
+## 10. Manual fallback (if you cannot use the installer)
 
 Use this only if web/CLI setup is unavailable.
 
@@ -309,7 +418,7 @@ Use this only if web/CLI setup is unavailable.
 
 ---
 
-## 10. Nginx note
+## 11. Nginx note
 
 The bundled `.htaccess` covers Apache/cPanel. On Nginx, add the equivalent deny rules
 for private folders in your server block, for example:
@@ -329,7 +438,7 @@ and route unknown paths to `index.php` as needed. Use `try_files $uri $uri/ /ind
 
 ---
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
@@ -349,10 +458,14 @@ and route unknown paths to `index.php` as needed. Use `try_files $uri $uri/ /ind
 | Update says **GitHub API rate limit reached** | Wait for the rate limit window to reset, raise `UPDATE_CHECK_INTERVAL`, or add a `GITHUB_TOKEN` to `.env`. |
 | Update failed and files were rolled back | Check the error displayed on **System Updates** and the update history; the previous files were restored from `logs/updates/backups/`. Common causes: read-only app files, missing cURL/Zip, a database migration error, or a network interruption. |
 | Update downloaded but a migration failed | Check `database/migrations/` and apply the failing SQL manually; database migrations are idempotent, so re-running after a fix is safe. If needed, restore a database backup before retrying. |
+| Sample Data page is missing after an update | Your upload predates the feature or the file was not extracted. Upload the latest release bundle once (keeping `.env`, `uploads/`, `backups/`, `logs/`) and open **Settings → Sample Data**. |
+| Sample Data page is unavailable | The feature is intentionally hidden unless the separate demo app has `DEMO_DATA_ENABLED=1` and an exact demo database name match. |
+| Sample Data says a username was not created as expected | If a readable username such as `abel` is already taken, a `.demo` suffix is used. The Sample Data page lists actual usernames. |
+| Sample Data load reports a database error | Check the demo-only database configuration and privileges. The loader runs in a transaction; the CLI (`php scripts/seed_demo_data.php seed`) shows the exact error. |
 
 ---
 
-## 12. Quick command reference
+## 13. Quick command reference
 
 ```bash
 # Build an upload bundle (local machine)
@@ -372,9 +485,19 @@ php scripts/setup.php --upgrade-only
 # Create/reset an administrator (reads .env)
 php scripts/create_admin.php admin admin@example.com 'StrongPassword123'
 
+# Load, verify or reset only in a gated demo environment
+php scripts/seed_demo_data.php seed
+php scripts/seed_demo_data.php verify
+php scripts/seed_demo_data.php reset
+
 # Offline engine checks (local/CI)
 php tests/setup_engine_test.php
 php tests/update_engine_test.php
+php tests/report_card_test.php
+php tests/demo_data_test.php
+
+# Destructive integration test: use a disposable, explicitly gated demo database
+php tests/demo_data_db_test.php
 ```
 
 The public interactive preview remains at

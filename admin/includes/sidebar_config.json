@@ -219,6 +219,11 @@
           "link": "updates.php"
         },
         {
+          "title": "Sample Data",
+          "icon": "flask",
+          "link": "sample_data.php"
+        },
+        {
           "title": "General Settings",
           "icon": "cogs",
           "link": "settings.php"

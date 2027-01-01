@@ -40,7 +40,14 @@ test -s demo/styles.css
 php tests/setup_engine_test.php
 php tests/update_engine_test.php
 php tests/report_card_test.php
+php tests/demo_data_test.php
 bash -n scripts/package_release.sh
+```
+
+To exercise the full sample-data loader against a configured database (it seeds twice and verifies counts, relationships, report cards and idempotency without deleting records):
+
+```bash
+php tests/demo_data_db_test.php
 ```
 
 ### Database setup for new modules
@@ -76,6 +83,7 @@ Never commit `.env`, `.install.lock`, real credentials or a pre-hashed productio
 - **Preserve runtime paths.** When changing the update exclusions, keep `.env`, `.install.lock`, `uploads/`, `backups/`, `logs/`, `vendor` runtime data and generated build metadata out of file replacement/deletion.
 - **Admin-only update actions.** Update checks are cached (`UPDATE_CHECK_INTERVAL`, default 30 minutes) and update POSTs require an admin session plus CSRF token. Do not expose update endpoints to non-admin roles.
 - **Report card module.** `includes/report_card_helpers.php` aggregates marks/progress/attendance analysis and `includes/report_card_view.php` renders the shared view; `admin/report_card.php` is the admin page and `user/report_card.php` handles teacher/student/parent access. Keep access scoping intact (teachers: assigned classes; parents: linked children; students: self).
+- **Sample-data loader.** `includes/demo_data_engine.php` builds the core school (60 students across Grade 1–12, 12 teachers, 34 parents, all subjects/terms, attendance, fees) and `includes/demo_crm_engine.php` adds CRM content. `scripts/seed_demo_data.php` is the CLI and `admin/sample_data.php` is the admin page. Keep it **idempotent and demo-environment-only**: require the explicit `DEMO_DATA_ENABLED=1` gate and exact demo database match, never overwrite existing records, use the reserved `@school-crm.example.test` domain, and track only newly inserted rows in the cleanup manifest. Account passwords must come from `DEMO_DATA_PASSWORD`; never print or hardcode one. Update both demo-data tests when the dataset changes.
 - **Demo parity.** When adding a module, mirror it in `demo/app.js` and update the CI label checks.
 
 ### Installer and hosting changes

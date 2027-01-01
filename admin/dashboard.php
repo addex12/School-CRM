@@ -693,12 +693,12 @@ try {
                                 <?php if (!empty($activityLog)): ?>
                                     <?php foreach ($activityLog as $log): ?>
                                         <tr>
-                                            <td><?= htmlspecialchars($log['id']) ?></td>
-                                            <td><?= htmlspecialchars($log['user_id']) ?></td>
-                                            <td><?= htmlspecialchars($log['activity_type']) ?></td>
-                                            <td><?= htmlspecialchars($log['description']) ?></td>
-                                            <td><?= htmlspecialchars($log['ip_address']) ?></td>
-                                            <td><?= htmlspecialchars($log['created_at']) ?></td>
+                                            <td><?= htmlspecialchars($log['id'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($log['user_id'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($log['action'] ?? $log['activity_type'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($log['text'] ?? $log['description'] ?? $log['page'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($log['ip_address'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($log['created_at'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php else: ?>

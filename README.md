@@ -91,8 +91,8 @@
 
 | Environment | Access Link | What's Included |
 | --- | --- | --- |
-| **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Full static simulator with **Admin / Teacher / Student / Parent** role portals: dashboards, students, teachers, parents, classes & sections, curriculums, subjects, attendance, exams & results, fees & payments, events/calendar, surveys, messages, announcements, bulk email, tickets/KB, feedback, reports, users/roles, audit/backup and settings. |
-| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | One-page web installer + CLI setup (`.env`), complete MySQL persistence (`db.sql` + `database/migrations`), teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
+| **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Full static simulator with **Admin / Teacher / Student / Parent** role portals and a complete 60-student sample school: all grades, all subjects, marks across three terms, parents, teachers, attendance, fees, events, surveys, messages, tickets and reports. |
+| **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | One-page web installer + CLI setup (`.env`), complete MySQL persistence (`db.sql` + `database/migrations`), one-click **Sample Data** loader, teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
 
 For an isolated database-backed sample dataset, see [DEMO_DATA.md](DEMO_DATA.md). The generator refuses to connect unless the selected database is named `school_crm_demo`.
 
@@ -114,6 +114,7 @@ For an isolated database-backed sample dataset, see [DEMO_DATA.md](DEMO_DATA.md)
 | **🎫 Ticketing & Knowledge Base** | Helpdesk tickets for students, parents, and teachers with status tracking (`open`, `in_progress`, `on_hold`, `resolved`) and self-service KB. |
 | **📢 Communication Suite** | Internal messaging, role-targeted announcements, feedback management, and bulk email via **PHPMailer**. |
 | **📊 Student Report Cards & Progress Analytics** | Per-student report card with subject averages vs class average, exam progress trend, class rank, attendance summary, strengths/needs-attention insights, printable layout and CSV export for admins, teachers, students and parents. |
+| **🧪 One-Click Sample Data** | A guarded demo-environment-only loader creates a complete showcase school: 60 students across Grade 1–12, 12 teachers, 34 parents, marks, attendance, fee data and CRM content. CLI: `php scripts/seed_demo_data.php`; cleanup: `php scripts/seed_demo_data.php reset`. |
 | **🔄 Automatic GitHub Updates** | Admin update popup + System Updates page checks the configured GitHub branch, shows the latest commit, and applies one-click updates with automatic file backup/rollback, safe `.env`/uploads preservation and idempotent database migrations. |
 | **📊 ERP-Inspired Dashboards & Reports** | Real-time counters (students, teachers, parents, classes, subjects, attendance, fees, tickets, surveys), **Chart.js** visualizations and an academic/attendance/fee report overview. |
 | **🛡️ Security, Audit & Backups** | CSRF protection, prepared PDO queries, strict session cookies, security headers, activity/audit logs, and archive backup/restore. |
@@ -256,16 +257,71 @@ School-CRM/
    php -S localhost:8080
    ```
    Open `http://localhost:8080/login.php` and sign in with your administrator account.
-5. *(Optional)* **Start the Node.js API:**
+5. **Optional demo environment:** create a separate demo database and app configuration before loading showcase data. The loader is disabled by default and rejects a database that does not match `DEMO_DATABASE_NAME`; see the sample-data block below.
+6. *(Optional)* **Start the Node.js API:**
    ```bash
    cd backend && npm install && node server.js
    ```
-6. **Run the offline checks** after changes:
+7. **Run the offline checks** after changes:
    ```bash
    php tests/setup_engine_test.php
    php tests/update_engine_test.php
    php tests/report_card_test.php
+   php tests/demo_data_test.php
    ```
+
+</details>
+
+<details>
+<summary><b>🧪 Load Full Sample Data (Showcase Every Feature)</b></summary>
+
+School CRM ships an idempotent sample-data loader for a separate demonstration environment. It is disabled by default and must never be enabled against production or a database containing real school records.
+
+**Dataset created**
+
+- **60 students** across **Grade 1–12** (5 per class; every section A/B/C populated)
+- **One qualified teacher per configured subject** (12 in a fresh install), assigned to all 12 grades
+- **34 parents** — every student linked to at least one guardian; `parent1` has three children in Grades 1, 5 and 9
+- **Every configured subject × 3 terms** of exams and marks for every student (432 exams and 2,160 results with the 12 default subjects)
+- Up to **48 recent school days** of attendance per student (2,880 records on a mid-year run; fewer right at the start of a school year)
+- **60 fee structures** (tuition per term + registration + lab/library) and realistic paid, partial and outstanding **payments**
+- CRM content: **announcements, events, messages, notifications, support tickets + replies, knowledge base, feedback, email templates, surveys + responses, audit/activity/system logs**
+
+**Safe setup and reset**
+
+1. Provision a separate demo database whose name contains a delimited `demo` segment, for example `school_crm_demo`.
+2. Configure that app instance to use only this database. Set `DEMO_DATA_ENABLED=1`, set `DEMO_DATABASE_NAME` to the exact database name, and set `DEMO_DATA_PASSWORD` to a unique password of at least 16 characters. Keep these values outside source control.
+3. Run `php scripts/seed_demo_data.php seed` or sign in as admin and use **Settings → Sample Data**. The admin page is available only when the explicit demo gate is configured.
+4. Verify with `php scripts/seed_demo_data.php verify` and inspect the dashboards/reports.
+5. Remove only tracked demo rows with `php scripts/seed_demo_data.php reset`. Untracked rows are left untouched.
+
+**CLI commands**
+
+```bash
+php scripts/seed_demo_data.php seed
+php scripts/seed_demo_data.php verify
+php scripts/seed_demo_data.php reset
+```
+
+The loader uses the shared engine (`includes/demo_data_engine.php` and `includes/demo_crm_engine.php`) and a manifest of inserted record IDs for cleanup. Existing marks, attendance, fee structures, and payments are not overwritten. Do not point the demo app at a production database.
+
+**Demo sign-in accounts**
+
+Every generated account uses the password configured in `DEMO_DATA_PASSWORD`; it is never printed by the loader. The Sample Data page lists usernames; the quick accounts are:
+
+| Role | Username (fresh install) | Notes |
+| --- | --- | --- |
+| Teacher | `selamawit` | English — teaches all 12 grades |
+| Parent | `parent.alemayehu` | Children in Grades 1, 5 and 9 (`abel`, `fikir`, `mikias`) |
+| Student | `abel` | Grade 1 |
+| Student | `mikias` | Grade 9 (linked to `parent.alemayehu`) |
+| Student | `tadesse` | Grade 12 |
+
+If a readable username is already taken, the loader automatically uses a `.demo` suffix and the Sample Data page shows the actual username. Demo accounts use the reserved `@school-crm.example.test` email domain.
+
+**After loading, verify:** Students (60, all grades), Attendance (today's records), Exams & Results, Fees & Payments, Report Cards (try `abel`, `mikias`, `tadesse`, teacher `selamawit` and parent `parent.alemayehu`), Events, Announcements, Messages, Tickets, Surveys and Reports.
+
+**Database tests:** `php tests/demo_data_test.php` (offline logic) and `php tests/demo_data_db_test.php` (seeds twice, checks relationships/report cards/idempotency, then resets tracked demo data). Run the database test only against a disposable, explicitly gated demo database.
 
 </details>
 
