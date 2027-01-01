@@ -94,6 +94,8 @@
 | **🌐 GitHub Pages Interactive Preview** | **[addex12.github.io/School-CRM](https://addex12.github.io/School-CRM/)** | Full static simulator with **Admin / Teacher / Student / Parent** role portals: dashboards, students, teachers, parents, classes & sections, curriculums, subjects, attendance, exams & results, fees & payments, events/calendar, surveys, messages, announcements, bulk email, tickets/KB, feedback, reports, users/roles, audit/backup and settings. |
 | **💻 Full Production PHP + MySQL App** | Self-host or Subdomain (`schoolcrm.eleganceict.com`) | One-page web installer + CLI setup (`.env`), complete MySQL persistence (`db.sql` + `database/migrations`), teacher workspace, student/parent portals, PHPMailer bulk email, mPDF/PhpSpreadsheet reports, OAuth login, backups & audit trails. |
 
+For an isolated database-backed sample dataset, see [DEMO_DATA.md](DEMO_DATA.md). The generator refuses to connect unless the selected database is named `school_crm_demo`.
+
 ---
 
 ## ✨ Key Features
