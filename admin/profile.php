@@ -16,6 +16,7 @@ ini_set('error_log', __DIR__ . '/../logs/error.log');
 // Include required files
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/db.php';
 requireLogin();
 
@@ -178,9 +179,6 @@ function handleChangePassword($pdo, $user) {
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../assets/css/fontawesome.min.css">
-    <link rel="stylesheet" href="../assets/css/brands.min.css">
-    <link rel="stylesheet" href="../assets/css/solid.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/js/dashboard.js" defer></script></div>
 <!-- Consistent layout and sidebar/footer styling as in admin/dashboard.php -->

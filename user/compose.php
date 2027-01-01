@@ -7,6 +7,7 @@
  * GitHub: https://github.com/addex12
  */
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/auth.php';
 requireLogin();
 
@@ -150,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             .then(result => {
                 if (result.success) {
                     alert('Message sent successfully!');
-                    window.location.href = 'inbox.php';
+                    window.location.href = 'messages.php';
                 } else {
                     alert(result.error);
                 }

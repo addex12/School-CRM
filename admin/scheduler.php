@@ -15,6 +15,8 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 require_once '../includes/config.php';
+
+$pdo = db();
 // ...existing code for authentication...
 $pageTitle = 'System Log Scheduler';
 $logTables = [
@@ -104,9 +106,9 @@ if (!file_exists($lastClearFile)) {
 if (!file_exists($nextClearFile)) {
     file_put_contents($nextClearFile, date('Y-m-d H:i:s', $now + $intervalSeconds));
 }
-$lastClear = @file_get_contents($lastClearFile);
+$lastClear = is_readable($lastClearFile) ? file_get_contents($lastClearFile) : false;
 $lastClearTs = $lastClear ? strtotime($lastClear) : 0;
-$nextClear = @file_get_contents($nextClearFile);
+$nextClear = is_readable($nextClearFile) ? file_get_contents($nextClearFile) : false;
 $nextClearTs = $nextClear ? strtotime($nextClear) : 0;
 
 // If due, clear logs and update times (simulate cron)
@@ -156,7 +158,7 @@ try {
     $error = "Error: " . $e->getMessage();
 }
 
-$lastClear = @file_get_contents(__DIR__ . '/last_log_clear.txt');
+$lastClear = is_readable(__DIR__ . '/last_log_clear.txt') ? file_get_contents(__DIR__ . '/last_log_clear.txt') : false;
 
 // Calculate next system log clear time for display (fix undefined variable warning)
 $nextSystemClear = $nextClear ?? null;
@@ -170,9 +172,6 @@ $nextSystemClear = $nextClear ?? null;
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../assets/css/fontawesome.min.css">
-    <link rel="stylesheet" href="../assets/css/brands.min.css">
-    <link rel="stylesheet" href="../assets/css/solid.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/js/dashboard.js" defer></script>
     <title>Scheduler - System Log Maintenance</title>

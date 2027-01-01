@@ -15,6 +15,7 @@ ob_start(); // Start output buffering
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 require_once '../includes/functions.php';
 require_once '../includes/db.php';
 
@@ -42,6 +43,7 @@ $pdo = ensurePdoConnection($pdo);
 
 // Get roles with IDs (fix: fetch as associative array)
 $roles = $pdo->query("SELECT id, role_name FROM roles ORDER BY role_name")->fetchAll(PDO::FETCH_ASSOC);
+$preselectRole = strtolower(trim($_GET['role'] ?? ''));
 
 // For AJAX polling progress
 if (isset($_GET['bulk_progress'])) {
@@ -153,7 +155,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $subject = "Your New Account";
                 $message = "Dear School CRM Family! As per your request, following are your temporary credentials.\nUsername: $username\nTemporary Password: $temp_password";
                 $headers = "From: adugna.gizaw@flipperschools.com";
-                @mail($to, $subject, $message, $headers);
+                if (!mail($to, $subject, $message, $headers)) {
+                    error_log('Account email could not be sent to ' . $to);
+                }
 
                 // Update progress
                 $percent = $totalRows > 0 ? intval(($currentRow / $totalRows) * 100) : 100;
@@ -179,7 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Remove progress file after a short delay (let JS poll one last time)
             register_shutdown_function(function () use ($progressFile) {
                 sleep(3);
-                @unlink($progressFile);
+                if (is_file($progressFile)) {
+                    unlink($progressFile);
+                }
             });
 
             header("Location: add_users.php");
@@ -242,7 +248,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $subject = "Your New Account";
             $message = "Welcome to School CRM! Your Account has been created successfully! \n Following are your new credentioals\nUsername: $username\nTemporary Password: $temp_password";
             $headers = "From: adugna.gizaw@flipperschools.com";
-            @mail($to, $subject, $message, $headers);
+            if (!mail($to, $subject, $message, $headers)) {
+                error_log('Account email could not be sent to ' . $to);
+            }
 
             // Display success message
             $_SESSION['success'] = "Account for '$username' created successfully!";
@@ -447,7 +455,7 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
                                 <label>User Role</label>
                                 <select name="role_id" required>
                                     <?php foreach ($roles as $role): ?>
-                                        <option value="<?= $role['id'] ?>">
+                                        <option value="<?= $role['id'] ?>"<?= ($preselectRole !== '' && strtolower($role['role_name']) === $preselectRole) ? ' selected' : '' ?>>
                                             <?= htmlspecialchars(ucfirst($role['role_name'])) ?>
                                         </option>
                                     <?php endforeach; ?>

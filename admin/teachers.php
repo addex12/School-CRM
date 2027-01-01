@@ -9,7 +9,8 @@ GitHub: https://github.com/addex12
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
-adugna_log_system_action($pdo, $action, $description, $user_id);
+$pdo = db();
+require_once '../includes/school_helpers.php';
 $pageTitle = "Teachers";
 
 // Ensure all users with teacher role are in teachers table
@@ -62,6 +63,7 @@ if (isset($_GET['delete_teacher']) && is_numeric($_GET['delete_teacher'])) {
         $pdo->prepare("DELETE FROM teachers WHERE id=?")->execute([$teacher_id]);
         $pdo->prepare("DELETE FROM users WHERE id=?")->execute([$user_id]);
     }
+    schoolLogAction($pdo, 'Teacher deleted', 'Deleted teacher #' . $teacher_id);
     header("Location: teachers.php?msg=Teacher+deleted");
     exit;
 }
@@ -76,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_teacher'])) {
     $status = trim($_POST['status']);
     $pdo->prepare("UPDATE teachers SET qualification=?, subject_specialization=?, date_of_birth=?, gender=?, address=?, status=? WHERE id=?")
         ->execute([$qualification, $subject_specialization, $date_of_birth, $gender, $address, $status, $teacher_id]);
+    schoolLogAction($pdo, 'Teacher updated', 'Updated teacher #' . $teacher_id);
     header("Location: teachers.php?msg=Teacher+updated");
     exit;
 }

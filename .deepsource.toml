@@ -7,8 +7,19 @@
 
 version = 1
 
-# Enable analyzers for only the languages you use.
-# Remove or comment out analyzers for languages not present in your repo.
+exclude_patterns = [
+  "vendor/**",
+  "PHPMailer/**",
+  "PhpSpreadsheet/**",
+  "node_modules/**",
+  "backend/node_modules/**",
+  "backups/**",
+  "logs/**",
+  "uploads/**",
+  "_site/**",
+  # Static single-file browser simulator; production PHP/JS remains analyzed.
+  "demo/**"
+]
 
 [[analyzers]]
 name = "php"
@@ -17,20 +28,3 @@ enabled = true
 [[analyzers]]
 name = "javascript"
 enabled = true
-
-# Uncomment if you have Python code
-# [[analyzers]]
-# name = "python"
-# enabled = true
-
-# Exclude files or directories if needed
-# [exclude]
-# paths = [
-#   "vendor/",
-#   "node_modules/",
-#   "tests/"
-# ]
-
-# Configure transformers if needed
-# [transformers]
-# ...existing code...

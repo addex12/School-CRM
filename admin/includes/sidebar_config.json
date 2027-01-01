@@ -6,13 +6,91 @@
       "link": "dashboard.php"
     },
     {
+      "title": "School",
+      "icon": "school",
+      "items": [
+        {
+          "title": "Students",
+          "icon": "user-graduate",
+          "link": "students.php"
+        },
+        {
+          "title": "Teachers",
+          "icon": "chalkboard-teacher",
+          "link": "teachers.php"
+        },
+        {
+          "title": "Parents & Guardians",
+          "icon": "user-friends",
+          "link": "parents.php"
+        },
+        {
+          "title": "Classes & Sections",
+          "icon": "columns",
+          "link": "classes.php"
+        },
+        {
+          "title": "Curriculums",
+          "icon": "layer-group",
+          "link": "curriculums.php"
+        },
+        {
+          "title": "Subjects",
+          "icon": "book",
+          "link": "subjects.php"
+        },
+        {
+          "title": "Attendance",
+          "icon": "calendar-check",
+          "link": "attendance.php"
+        },
+        {
+          "title": "Exams & Results",
+          "icon": "pen-alt",
+          "link": "exams.php"
+        },
+        {
+          "title": "Report Cards",
+          "icon": "award",
+          "link": "report_card.php"
+        },
+        {
+          "title": "Fees & Payments",
+          "icon": "money-bill-wave",
+          "link": "fees.php"
+        },
+        {
+          "title": "Events & Calendar",
+          "icon": "calendar-alt",
+          "link": "events.php"
+        }
+      ],
+      "id": "school-menu"
+    },
+    {
       "title": "Users",
       "icon": "users",
       "items": [
-        { "title": "User List", "icon": "users", "link": "users.php" },
-        { "title": "Add User", "icon": "user-plus", "link": "add_users.php" },
-        { "title": "Active Users", "icon": "user-tag", "link": "active_users.php" },
-        { "title": "Edit Users", "icon": "edit", "link": "edit_user.php" }
+        {
+          "title": "User List",
+          "icon": "users",
+          "link": "users.php"
+        },
+        {
+          "title": "Add User",
+          "icon": "user-plus",
+          "link": "add_users.php"
+        },
+        {
+          "title": "Active Users",
+          "icon": "user-tag",
+          "link": "active_users.php"
+        },
+        {
+          "title": "Edit Users",
+          "icon": "edit",
+          "link": "edit_user.php"
+        }
       ],
       "id": "users-menu"
     },
@@ -20,11 +98,31 @@
       "title": "Surveys",
       "icon": "poll",
       "items": [
-        { "title": "All Surveys", "icon": "poll", "link": "surveys.php" },
-        { "title": "Create Survey", "icon": "plus-circle", "link": "survey_builder.php" },
-        { "title": "Survey Statistics", "icon": "chart-bar", "link": "survey_statistics.php" },
-        { "title": "Categories", "icon": "file-alt", "link": "categories.php" },
-        { "title": "All Responses", "icon": "list", "link": "all_responses.php" }
+        {
+          "title": "All Surveys",
+          "icon": "poll",
+          "link": "surveys.php"
+        },
+        {
+          "title": "Create Survey",
+          "icon": "plus-circle",
+          "link": "survey_builder.php"
+        },
+        {
+          "title": "Survey Statistics",
+          "icon": "chart-bar",
+          "link": "survey_statistics.php"
+        },
+        {
+          "title": "Categories",
+          "icon": "file-alt",
+          "link": "categories.php"
+        },
+        {
+          "title": "All Responses",
+          "icon": "list",
+          "link": "all_responses.php"
+        }
       ],
       "id": "surveys-menu"
     },
@@ -32,9 +130,26 @@
       "title": "Communications",
       "icon": "envelope",
       "items": [
-        { "title": "Messages", "icon": "envelope", "link": "messages.php" },
-        { "title": "Announcements", "icon": "bullhorn", "link": "announcements.php" },
-        { "title": "Bulk Emails", "icon": "bell", "link": "bulk_email.php" }
+        {
+          "title": "Messages",
+          "icon": "envelope",
+          "link": "messages.php"
+        },
+        {
+          "title": "Announcements",
+          "icon": "bullhorn",
+          "link": "announcements.php"
+        },
+        {
+          "title": "Bulk Emails",
+          "icon": "bell",
+          "link": "bulk_email.php"
+        },
+        {
+          "title": "Email Templates",
+          "icon": "file-code",
+          "link": "templates.php"
+        }
       ],
       "id": "communications-menu"
     },
@@ -42,8 +157,16 @@
       "title": "Support",
       "icon": "life-ring",
       "items": [
-        { "title": "Tickets", "icon": "ticket-alt", "link": "support_tickets.php" },
-        { "title": "Knowledge Base", "icon": "book", "link": "knowledge_base.php" }
+        {
+          "title": "Tickets",
+          "icon": "ticket-alt",
+          "link": "support_tickets.php"
+        },
+        {
+          "title": "Knowledge Base",
+          "icon": "book",
+          "link": "knowledge_base.php"
+        }
       ],
       "id": "support-menu"
     },
@@ -51,21 +174,75 @@
       "title": "Feedback",
       "icon": "comments",
       "items": [
-        { "title": "Manage", "icon": "comments", "link": "feedback_mgmt.php" },
-        { "title": "View Feedbacks", "icon": "plus-circle", "link": "feedback.php" }
+        {
+          "title": "Manage",
+          "icon": "comments",
+          "link": "feedback_mgmt.php"
+        },
+        {
+          "title": "View Feedbacks",
+          "icon": "plus-circle",
+          "link": "feedback.php"
+        }
       ],
       "id": "feedback-menu"
+    },
+    {
+      "title": "Reports",
+      "icon": "chart-line",
+      "items": [
+        {
+          "title": "Reports Overview",
+          "icon": "chart-pie",
+          "link": "view_reports.php"
+        },
+        {
+          "title": "Generate Reports",
+          "icon": "file-export",
+          "link": "generate_reports.php"
+        },
+        {
+          "title": "Audit Log",
+          "icon": "history",
+          "link": "audit_log.php"
+        }
+      ],
+      "id": "reports-menu"
     },
     {
       "title": "Settings",
       "icon": "cogs",
       "items": [
-        { "title": "General Settings", "icon": "cogs", "link": "settings.php" },
-        { "title": "OAuth Settings", "icon": "envelope", "link": "oauth_settings.php"},
-        { "title": "Backup & Restore", "icon": "database", "link": "restore.php" },
-        { "title": "System Logs", "icon": "file-alt", "link": "system_logs.php" },
-        { "title": "Audit Trail", "icon": "history", "link": "audit_trail.php" },
-        {"title": "Scheduler", "icon": "clock", "link": "scheduler.php"}
+        {
+          "title": "System Updates",
+          "icon": "cloud-download-alt",
+          "link": "updates.php"
+        },
+        {
+          "title": "General Settings",
+          "icon": "cogs",
+          "link": "settings.php"
+        },
+        {
+          "title": "OAuth Settings",
+          "icon": "envelope",
+          "link": "oauth_settings.php"
+        },
+        {
+          "title": "Backup & Restore",
+          "icon": "database",
+          "link": "restore.php"
+        },
+        {
+          "title": "System Logs",
+          "icon": "file-alt",
+          "link": "system_logs.php"
+        },
+        {
+          "title": "Scheduler",
+          "icon": "clock",
+          "link": "scheduler.php"
+        }
       ],
       "id": "settings-menu"
     },
@@ -73,14 +250,18 @@
       "title": "Role Management",
       "icon": "user-shield",
       "items": [
-        { "title": "User Roles", "icon": "user-tag", "link": "user_roles.php" }
+        {
+          "title": "User Roles",
+          "icon": "user-tag",
+          "link": "user_roles.php"
+        }
       ],
       "id": "role-management-menu"
     },
     {
       "title": "Logout",
       "icon": "sign-out-alt",
-      "link": "../../logout.php"
+      "link": "../logout.php"
     }
   ]
 }

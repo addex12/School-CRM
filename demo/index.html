@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School CRM — Interactive Live Demo | Adugna Gizaw</title>
+  <meta name="description" content="Interactive live demo of School CRM: dashboards, students, teachers, parents, classes, subjects, attendance, exams and results, report cards, fees, events, surveys, messaging, tickets, feedback, reports, roles, audit, backups and simulated software updates." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    <div><strong>Interactive Live Demo</strong> — full static preview of School CRM: academics, attendance, exams, fees, CRM, reports and role portals. Switch roles to explore Admin, Teacher, Student and Parent views.</div>
+    <div><a href="https://github.com/addex12/School-CRM" target="_blank" rel="noopener">GitHub Repository ↗</a></div>
+  </div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="logo">🏫 School CRM <small>Interactive Static Preview</small></div>
+      <div class="sidebar-role">
+        <label for="roleSelect">Active Role</label>
+        <select id="roleSelect" onchange="setRole(this.value)"></select>
+      </div>
+      <nav id="nav" aria-label="Main navigation"></nav>
+      <div class="sidebar-foot">
+        <button class="btn secondary small" onclick="downloadBackup()">⬇ Backup demo data</button>
+        <button class="btn danger small" onclick="resetDemo()">↺ Reset Demo</button>
+        <div>Data is saved locally in your browser. Full PHP + MySQL version: <a href="https://github.com/addex12/School-CRM" target="_blank" rel="noopener" style="color:#fde68a">GitHub ↗</a></div>
+      </div>
+    </aside>
+    <div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">☰</button>
+          <div>
+            <div class="page-heading" id="pageHeading">Dashboard</div>
+            <div class="page-sub" id="pageSub"></div>
+          </div>
+        </div>
+        <div class="topbar-right" id="topbarRight"></div>
+      </header>
+      <main id="page" class="page" aria-live="polite"></main>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="updateLayer"></div>
+  <noscript><div class="notice warn" style="margin:20px">This interactive preview requires JavaScript.</div></noscript>
+  <script src="app.js"></script>
+</body>
+</html>

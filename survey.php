@@ -19,8 +19,10 @@ error_reporting(E_ALL);
 // Start the session
 session_start();
 
-// Include the database connection file and public header
+// Include configuration and the public header
+require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/db.php';
+$pdo = db();
 require_once __DIR__ . '/includes/public_header.php';
 
 // Display the success message if it exists
@@ -93,12 +95,12 @@ try {
                     <?php if ($status === 'ongoing'): ?>
                         <?php if ($survey['is_anonymous']): ?>
                             <!-- Anonymous survey: direct link -->
-                            <a href="/survey_response.php?id=<?= $survey['id'] ?>" class="adugna-btn adugna-btn-primary" title="Take Survey">
+                            <a href="survey_response.php?id=<?= $survey['id'] ?>" class="adugna-btn adugna-btn-primary" title="Take Survey">
                                 <span class="adugna-icon">&#9998;</span> Take Survey
                             </a>
                         <?php else: ?>
                             <!-- Not anonymous: ask for email before proceeding -->
-                            <form action="/survey_response.php" method="get" class="adugna-email-form">
+                            <form action="survey_response.php" method="get" class="adugna-email-form">
                                 <input type="hidden" name="id" value="<?= $survey['id'] ?>">
                                 <input type="email" name="email" class="adugna-input-email" placeholder="Your Email" required title="Enter your email">
                                 <button type="submit" class="adugna-btn adugna-btn-primary" title="Take Survey">

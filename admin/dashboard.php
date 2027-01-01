@@ -74,6 +74,17 @@ try {
     $ongoingTickets = $closedTickets = $completedSurveys = $activeSurveys = $totalUsers = 0;
 }
 
+// Academic module counters (separate try/catch so old installs degrade gracefully).
+$totalClasses = $totalSubjects = $attendanceToday = $feesCollected = $upcomingEvents = $totalExams = 0;
+try {
+    $totalClasses = $pdo->query("SELECT COUNT(*) FROM classes")->fetchColumn() ?: 0;
+    $totalSubjects = $pdo->query("SELECT COUNT(*) FROM subjects")->fetchColumn() ?: 0;
+    $attendanceToday = $pdo->query("SELECT COUNT(*) FROM attendance WHERE attendance_date = CURDATE()")->fetchColumn() ?: 0;
+    $feesCollected = $pdo->query("SELECT COALESCE(SUM(amount_paid), 0) FROM fee_payments")->fetchColumn() ?: 0;
+    $upcomingEvents = $pdo->query("SELECT COUNT(*) FROM events WHERE start_date >= CURDATE()")->fetchColumn() ?: 0;
+    $totalExams = $pdo->query("SELECT COUNT(*) FROM exams")->fetchColumn() ?: 0;
+} catch (Exception $e) {}
+
 // Remove duplicated "Resolved Tickets" card and add new cards
 $widgets = [];
 $widgets[] = [
@@ -124,6 +135,12 @@ $widgets[] = [
     "color" => "blue",
     "count" => $totalUsers
 ];
+$widgets[] = ["title" => "Classes", "icon" => "fa-school", "color" => "purple", "count" => $totalClasses];
+$widgets[] = ["title" => "Subjects", "icon" => "fa-book", "color" => "teal", "count" => $totalSubjects];
+$widgets[] = ["title" => "Attendance Today", "icon" => "fa-calendar-check", "color" => "green", "count" => $attendanceToday];
+$widgets[] = ["title" => "Fees Collected", "icon" => "fa-money-bill-wave", "color" => "yellow", "count" => number_format((float)$feesCollected, 0)];
+$widgets[] = ["title" => "Exams", "icon" => "fa-pen-alt", "color" => "orange", "count" => $totalExams];
+$widgets[] = ["title" => "Upcoming Events", "icon" => "fa-calendar-alt", "color" => "blue", "count" => $upcomingEvents];
 
 // Fetch unread messages from users to admin
 $unreadMessagesCount = 0;
@@ -274,9 +291,6 @@ try {
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="../assets/css/fontawesome.min.css">
-    <link rel="stylesheet" href="../assets/css/brands.min.css">
-    <link rel="stylesheet" href="../assets/css/solid.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../assets/js/dashboard.js" defer></script>
     <style>
@@ -596,6 +610,12 @@ try {
                     <a href="surveys.php" class="adugna-quick-link"><i class="fas fa-poll"></i><span>Surveys</span></a>
                     <a href="feedback.php" class="adugna-quick-link"><i class="fas fa-comments"></i><span>Feedback</span></a>
                     <a href="support_tickets.php" class="adugna-quick-link"><i class="fas fa-ticket-alt"></i><span>Support Tickets</span></a>
+                    <a href="students.php" class="adugna-quick-link"><i class="fas fa-user-graduate"></i><span>Students</span></a>
+                    <a href="classes.php" class="adugna-quick-link"><i class="fas fa-columns"></i><span>Classes</span></a>
+                    <a href="attendance.php" class="adugna-quick-link"><i class="fas fa-calendar-check"></i><span>Attendance</span></a>
+                    <a href="exams.php" class="adugna-quick-link"><i class="fas fa-pen-alt"></i><span>Exams</span></a>
+                    <a href="fees.php" class="adugna-quick-link"><i class="fas fa-money-bill-wave"></i><span>Fees</span></a>
+                    <a href="view_reports.php" class="adugna-quick-link"><i class="fas fa-chart-pie"></i><span>Reports</span></a>
                 </div>
 
                 <!-- Widgets Section -->

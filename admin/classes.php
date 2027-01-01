@@ -13,6 +13,7 @@ require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
 
+$pdo = db();
 $pageTitle = "Classes";
 
 // Fetch all classes with curriculum, class level, and sections
@@ -226,9 +227,8 @@ foreach ($sections_stmt->fetchAll(PDO::FETCH_ASSOC) as $section) {
                                         <td>
                                             <?php if (!empty($sections[$class['id']])): ?>
                                                 <?= htmlspecialchars(implode(', ', $sections[$class['id']])) ?>
-                                            <?php else: ?>
-                                                <a href="add_section.php?class_id=<?= $class['id'] ?>" class="adugna-btn adugna-btn-sm adugna-btn-secondary" style="font-size:0.93em;"><i class="fas fa-plus"></i> Add Section</a>
                                             <?php endif; ?>
+                                            <a href="add_section.php?class_id=<?= (int)$class['id'] ?>" class="adugna-btn adugna-btn-sm adugna-btn-secondary" style="font-size:0.93em;margin-left:6px;"><i class="fas fa-plus"></i> Add Section</a>
                                         </td>
                                         <td><?= date('M j, Y g:i A', strtotime($class['created_at'])) ?></td>
                                         <td class="adugna-table-actions">

@@ -17,6 +17,7 @@ if (file_exists($configPath)) {
 }
 $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
 ?>
+<?php $pageTitle = $pageTitle ?? 'Admin Panel'; ?>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= htmlspecialchars($pageTitle) ?> - Admin Panel</title>
@@ -148,6 +149,11 @@ $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
         <?php
         // Helper to render menu recursively with adugna-active class for current page
         if (!function_exists('adugna_renderSidebarMenu')) {
+            /**
+             * Render sidebar menu items recursively.
+             *
+             * @param array<int, array<string, mixed>> $items Menu items from sidebar_config.json.
+             */
             function adugna_renderSidebarMenu($items) {
                 $currentPage = basename($_SERVER['PHP_SELF']);
                 foreach ($items as $item) {
@@ -304,3 +310,4 @@ $unread = isset($ADMIN_UNREAD_MESSAGES) ? (int)$ADMIN_UNREAD_MESSAGES : 0;
     });
 })();
 </script>
+<?php include __DIR__ . '/update_notifier.php'; ?>

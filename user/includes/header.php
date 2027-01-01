@@ -8,11 +8,12 @@
  */
 require_once '../includes/auth.php';
 requireLogin();
+require_once '../includes/config.php';
+$pdo = db();
 
 // Fetch user info for avatar
 $user = null;
 if (isset($_SESSION['user_id'])) {
-    require_once '../includes/config.php';
     $stmt = $pdo->prepare("SELECT avatar FROM users WHERE id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -23,6 +24,7 @@ if (isset($_SESSION['user_id'])) {
 
 // Sanitize current file name for safe comparison and output
 $currentPage = htmlspecialchars(basename($_SERVER['PHP_SELF']));
+$headerRoleId = (int)($_SESSION['role_id'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -31,6 +33,8 @@ $currentPage = htmlspecialchars(basename($_SERVER['PHP_SELF']));
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Survey System - <?= htmlspecialchars($pageTitle ?? 'Dashboard') ?></title>
     <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/academic.css">
+    <link rel="stylesheet" href="../assets/css/report-card.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src=../includes/activity-tracker.js></script>
@@ -266,6 +270,27 @@ $currentPage = htmlspecialchars(basename($_SERVER['PHP_SELF']));
                 <a href="dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">
                     <i class="fas fa-home"></i> Dashboard
                 </a>
+                <?php if (in_array($headerRoleId, [3, 4], true)): ?>
+                <a href="results.php" class="<?= $currentPage === 'results.php' ? 'active' : '' ?>">
+                    <i class="fas fa-award"></i> Results
+                </a>
+                <a href="report_card.php" class="<?= $currentPage === 'report_card.php' ? 'active' : '' ?>">
+                    <i class="fas fa-file-alt"></i> Report Card
+                </a>
+                <a href="attendance.php" class="<?= $currentPage === 'attendance.php' ? 'active' : '' ?>">
+                    <i class="fas fa-calendar-check"></i> Attendance
+                </a>
+                <a href="fees.php" class="<?= $currentPage === 'fees.php' ? 'active' : '' ?>">
+                    <i class="fas fa-money-bill-wave"></i> Fees
+                </a>
+                <?php elseif ($headerRoleId === 2): ?>
+                <a href="teaching.php" class="<?= $currentPage === 'teaching.php' ? 'active' : '' ?>">
+                    <i class="fas fa-chalkboard-teacher"></i> Teaching
+                </a>
+                <a href="report_card.php" class="<?= $currentPage === 'report_card.php' ? 'active' : '' ?>">
+                    <i class="fas fa-file-alt"></i> Report Card
+                </a>
+                <?php endif; ?>
                 <a href="feedback.php" class="<?= $currentPage === 'feedback.php' ? 'active' : '' ?>">
                     <i class="fas fa-comment-dots"></i> Feedback
                 </a>
@@ -318,11 +343,11 @@ $currentPage = htmlspecialchars(basename($_SERVER['PHP_SELF']));
                     $newAnnouncementCount = (int)$stmt->fetchColumn();
 
                     // New Ticket Responses: Example - tickets where user is owner and there are unread responses
-                    $stmt = $pdo->prepare("SELECT COUNT(*) FROM ticket_responses tr
-                        INNER JOIN tickets t ON tr.ticket_id = t.id
-                        WHERE t.user_id = ? AND tr.is_read_by_user = 0
+                    $stmt = $pdo->prepare("SELECT COUNT(*) FROM ticket_replies tr
+                        INNER JOIN support_tickets t ON tr.ticket_id = t.id
+                        WHERE t.user_id = ? AND tr.user_id != ? AND tr.is_read_by_user = 0
                     ");
-                    $stmt->execute([$userId]);
+                    $stmt->execute([$userId, $userId]);
                     $newTicketResponseCount = (int)$stmt->fetchColumn();
                 }
                 $totalNotifications = $newSurveyCount + $newMessageCount + $newAnnouncementCount + $newTicketResponseCount;
@@ -383,7 +408,6 @@ $currentPage = htmlspecialchars(basename($_SERVER['PHP_SELF']));
         </div>
         <?php
         // Show latest announcement bar if available (public or assigned to user role, or both)
-        require_once '../includes/config.php';
         $userRoleId = $_SESSION['role_id'] ?? null;
         $announcements = $pdo->query("
             SELECT id, title, content, is_public, target_roles 

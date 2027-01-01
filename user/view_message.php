@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/config.php';
+$pdo = db();
 require_once __DIR__ . '/../includes/db.php';
 requireLogin();
 
@@ -15,7 +16,7 @@ $messageId = isset($_GET['id']) ? intval($_GET['id']) : 0;
 $userId = $_SESSION['user_id'] ?? 0;
 
 if (!$messageId) {
-    header("Location: inbox.php?error=Invalid message ID");
+    header("Location: messages.php?error=Invalid message ID");
     exit;
 }
 
@@ -30,7 +31,7 @@ $stmt->execute([$messageId, $userId]);
 $message = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$message) {
-    header("Location: inbox.php?error=Message not found or access denied");
+    header("Location: messages.php?error=Message not found or access denied");
     exit;
 }
 
@@ -52,7 +53,7 @@ if (!$message['is_read']) {
             <?= nl2br(htmlspecialchars($message['content'] ?? '')) ?>
         </div>
         <div style="margin-top:24px;">
-            <a href="inbox.php" class="erpnext-btn btn-secondary">&larr; Back to Inbox</a>
+            <a href="messages.php" class="erpnext-btn btn-secondary">&larr; Back to Inbox</a>
         </div>
     </div>
 </div>

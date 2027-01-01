@@ -1,0 +1,283 @@
+/* Student report card styling shared by admin/report_card.php and user/report_card.php. */
+
+.rc-portal-page {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.rc-filter-card { border-left: 4px solid #2563eb; }
+.rc-sheet { border-top: 4px solid #2563eb; }
+
+.rc-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: .9rem;
+    margin-bottom: 1rem;
+}
+.rc-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    font-size: .72rem;
+    font-weight: 700;
+    color: #2563eb;
+}
+.rc-student-name {
+    margin: .15rem 0 .2rem;
+    font-size: 1.7rem;
+    line-height: 1.15;
+    color: #0f172a;
+}
+.rc-subtitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    color: #475569;
+    font-size: .9rem;
+}
+.rc-dot { color: #94a3b8; }
+.rc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+
+.rc-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .6rem .9rem;
+    margin: 0 0 1rem;
+    padding: .8rem .9rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+.rc-meta-grid dt {
+    color: #64748b;
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-weight: 700;
+}
+.rc-meta-grid dd {
+    margin: .14rem 0 0;
+    color: #0f172a;
+    font-size: .9rem;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.rc-stats { margin-top: .2rem; }
+.rc-stats .school-stat { background: #f8fafc; }
+.rc-stats .value { font-size: 1.35rem; }
+
+.rc-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.rc-narrative {
+    display: grid;
+    gap: .45rem;
+}
+.rc-narrative p {
+    margin: 0;
+    color: #334155;
+    font-size: .92rem;
+    line-height: 1.55;
+}
+
+.rc-insight-list {
+    list-style: none;
+    margin: 1rem 0 .2rem;
+    padding: 0;
+    display: grid;
+    gap: .45rem;
+}
+.rc-insight {
+    display: flex;
+    gap: .55rem;
+    align-items: flex-start;
+    padding: .55rem .7rem;
+    border-radius: 8px;
+    font-size: .9rem;
+    line-height: 1.45;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+}
+.rc-insight i { margin-top: .15rem; }
+.rc-insight-positive { border-color: #86efac; background: #f0fdf4; color: #166534; }
+.rc-insight-warning { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.rc-insight-attention { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.rc-insight-info { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+
+.rc-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .8rem;
+    margin-top: 1rem;
+}
+.rc-focus-box {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: .8rem .9rem;
+    background: #fff;
+}
+.rc-focus-box h3 {
+    margin: 0 0 .5rem;
+    font-size: .9rem;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+.rc-focus-strength { border-left: 3px solid #16a34a; }
+.rc-focus-attention { border-left: 3px solid #f59e0b; }
+
+.rc-subject-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .35rem;
+}
+.rc-subject-list li {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .88rem;
+    color: #334155;
+}
+.rc-subject-list li span:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.rc-chart-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+.rc-chart-panel { min-width: 0; }
+.rc-chart-panel h3 {
+    margin: 0 0 .5rem;
+    font-size: .88rem;
+    font-weight: 600;
+    color: #334155;
+}
+.rc-chart-box {
+    position: relative;
+    height: 300px;
+    width: 100%;
+}
+.rc-chart-box-sm { height: 240px; }
+.rc-chart-fallback {
+    display: none;
+    margin: 0;
+    padding: .8rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    color: #64748b;
+    font-size: .85rem;
+    text-align: center;
+}
+.rc-chart-note {
+    margin: .5rem 0 0;
+    color: #64748b;
+    font-size: .78rem;
+}
+
+.rc-attendance-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 300px) 1fr;
+    gap: 1rem;
+    align-items: center;
+}
+.rc-attendance-details { min-width: 0; }
+.rc-attendance-rate {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+.rc-attendance-rate-value {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+.rc-attendance-rate-label {
+    color: #64748b;
+    font-size: .84rem;
+}
+
+.rc-table td { white-space: nowrap; }
+.rc-table td:last-child { white-space: normal; }
+.rc-diff-positive { color: #166534; font-weight: 700; }
+.rc-diff-negative { color: #b91c1c; font-weight: 700; }
+
+@media (max-width: 900px) {
+    .rc-split { grid-template-columns: 1fr; }
+    .rc-attendance-grid { grid-template-columns: 1fr; }
+    .rc-chart-box { height: 260px; }
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+    html body {
+        background: #fff !important;
+        display: block !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .adugna-sidebar,
+    #adugnaSidebar,
+    .adugna-sidebar-toggle-btn,
+    .adugna-sidebar-overlay,
+    .adugna-footer,
+    .main-header,
+    .announcement-bar,
+    .adugna-main-footer,
+    .rc-no-print,
+    .school-page-head .school-actions,
+    .alert {
+        display: none !important;
+    }
+    .adugna-admin-main,
+    .school-main {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        width: 100% !important;
+    }
+    .school-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .rc-sheet { border-top: 3px solid #2563eb !important; }
+    .rc-header {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+    .rc-chart-box { height: 225px !important; }
+    .rc-chart-box-sm { height: 190px !important; }
+    .rc-attendance-grid { grid-template-columns: 210px 1fr !important; }
+    .rc-split { grid-template-columns: 1fr 1fr !important; }
+    .rc-filter-card,
+    .rc-chart-fallback {
+        display: none !important;
+    }
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}

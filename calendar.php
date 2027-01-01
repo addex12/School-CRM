@@ -9,6 +9,7 @@
  */
 session_start();
 require_once __DIR__ . '/includes/config.php';
+$pdo = db();
 require_once 'includes/auth.php';
 
 if (!class_exists('Auth')) {
@@ -28,8 +29,12 @@ $pageTitle = "Calendar";
 
 // Fetch events from the database
 try {
-    $stmt = $pdo->prepare("SELECT title, start_date AS start, end_date AS end FROM events WHERE user_id = ?");
-    $stmt->execute([$_SESSION['user_id']]);
+    if ((int)($_SESSION['role_id'] ?? 0) === 1) {
+        $stmt = $pdo->query("SELECT id, title, start_date AS start, end_date AS end FROM events ORDER BY start_date ASC");
+    } else {
+        $stmt = $pdo->prepare("SELECT id, title, start_date AS start, end_date AS end FROM events WHERE user_id = ? ORDER BY start_date ASC");
+        $stmt->execute([$_SESSION['user_id']]);
+    }
     $events = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {
     error_log("Error fetching events: " . $e->getMessage());
@@ -62,8 +67,14 @@ try {
                 <div class="logo">School CRM</div>
                 <ul class="nav-links">
                     <li><a href="index.php">Dashboard</a></li>
-                    <li><a href="profile.php">Profile</a></li>
-                    <li><a href="settings.php">Settings</a></li>
+                    <?php if ((int)($_SESSION['role_id'] ?? 0) === 1): ?>
+                        <li><a href="admin/events.php">Events</a></li>
+                        <li><a href="admin/profile.php">Profile</a></li>
+                        <li><a href="admin/settings.php">Settings</a></li>
+                    <?php else: ?>
+                        <li><a href="user/events.php">Events</a></li>
+                        <li><a href="user/profile.php">Profile</a></li>
+                    <?php endif; ?>
                     <li><a href="logout.php">Logout</a></li>
                 </ul>
             </nav>

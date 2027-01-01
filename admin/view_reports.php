@@ -13,6 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once '../includes/auth.php';
 requireAdmin();
 require_once '../includes/config.php';
+$pdo = db();
 $pageTitle = "View Reports";
 
 // Fetch audit log summary
@@ -42,6 +43,17 @@ try {
 } catch (Exception $e) {
     // Attendance table may not exist
 }
+
+// Academic module summary
+$reportStudents = $reportTeachers = $reportClasses = $reportSubjects = 0;
+$reportFeesCollected = 0.0;
+try {
+    $reportStudents = (int)$pdo->query("SELECT COUNT(*) FROM students")->fetchColumn();
+    $reportTeachers = (int)$pdo->query("SELECT COUNT(*) FROM teachers")->fetchColumn();
+    $reportClasses = (int)$pdo->query("SELECT COUNT(*) FROM classes")->fetchColumn();
+    $reportSubjects = (int)$pdo->query("SELECT COUNT(*) FROM subjects")->fetchColumn();
+    $reportFeesCollected = (float)$pdo->query("SELECT COALESCE(SUM(amount_paid), 0) FROM fee_payments")->fetchColumn();
+} catch (Exception $e) {}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -212,6 +224,26 @@ try {
                     <div class="adugna-card-title"><i class="fas fa-ticket-alt"></i>Support Tickets</div>
                     <div class="adugna-card-value"><?= (int)$ticketCount ?></div>
                     <div class="adugna-card-desc">Open: <?= (int)$openTickets ?> | Closed: <?= (int)$closedTickets ?></div>
+                </div>
+                <div class="adugna-card">
+                    <div class="adugna-card-title"><i class="fas fa-user-graduate"></i>Students</div>
+                    <div class="adugna-card-value"><?= (int)$reportStudents ?></div>
+                    <div class="adugna-card-desc">Active student records</div>
+                </div>
+                <div class="adugna-card">
+                    <div class="adugna-card-title"><i class="fas fa-chalkboard-teacher"></i>Teachers</div>
+                    <div class="adugna-card-value"><?= (int)$reportTeachers ?></div>
+                    <div class="adugna-card-desc">Teaching staff</div>
+                </div>
+                <div class="adugna-card">
+                    <div class="adugna-card-title"><i class="fas fa-columns"></i>Classes &amp; Subjects</div>
+                    <div class="adugna-card-value"><?= (int)$reportClasses ?> / <?= (int)$reportSubjects ?></div>
+                    <div class="adugna-card-desc">Classes / subjects defined</div>
+                </div>
+                <div class="adugna-card">
+                    <div class="adugna-card-title"><i class="fas fa-money-bill-wave"></i>Fees Collected</div>
+                    <div class="adugna-card-value"><?= number_format($reportFeesCollected, 2) ?></div>
+                    <div class="adugna-card-desc">All recorded payments</div>
                 </div>
                 <?php if (!empty($attendanceSummary)): ?>
                 <div class="adugna-card">

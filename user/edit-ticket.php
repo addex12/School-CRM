@@ -7,10 +7,9 @@ Twitter: https://twitter.com/eleganceict1
 GitHub: https://github.com/addex12
 */
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/config.php';
 
-global $pdo;
-
+$pdo = db();
 // Validate and retrieve ticket ID
 $ticket_id = $_GET['id'] ?? null;
 if (!$ticket_id || !is_numeric($ticket_id)) {
@@ -27,6 +26,10 @@ if (!$ticket) {
     header('Location: contact.php?error=Ticket not found.');
     exit;
 }
+if ((int)$ticket['user_id'] !== (int)$_SESSION['user_id'] && (int)($_SESSION['role_id'] ?? 0) !== 1) {
+    header('Location: contact.php?error=Access denied.');
+    exit;
+}
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -35,12 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $priority = $_POST['priority'] ?? 'medium';
 
     if (!empty($subject) && !empty($message)) {
-        $stmt = $pdo->prepare('UPDATE support_tickets SET subject = :subject, message = :message, priority = :priority WHERE id = :id');
+        $stmt = $pdo->prepare('UPDATE support_tickets SET subject = :subject, message = :message, priority = :priority WHERE id = :id AND user_id = :uid');
         $stmt->execute([
             ':subject' => $subject,
             ':message' => $message,
             ':priority' => $priority,
-            ':id' => $ticket_id
+            ':id' => $ticket_id,
+            ':uid' => $_SESSION['user_id']
         ]);
         header('Location: contact.php?success=Ticket updated successfully.');
         exit;

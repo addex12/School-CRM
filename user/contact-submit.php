@@ -13,7 +13,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/db.php'; // Ensure this file initializes $pdo
+require_once __DIR__ . '/../includes/config.php';
 
 global $pdo; // Ensure $pdo is accessible
 
@@ -25,7 +25,8 @@ global $pdo; // Ensure $pdo is accessible
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         // Validate input
-        $user_id = $_POST['user_id'] ?? null;
+        $user_id = $_SESSION['user_id'] ?? null;
+        if (!$user_id) throw new Exception('Please sign in again.');
         $subject = $_POST['subject'] ?? '';
         $message = $_POST['message'] ?? '';
         $priority = $_POST['priority'] ?? 'medium';
