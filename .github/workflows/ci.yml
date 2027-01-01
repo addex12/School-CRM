@@ -10,6 +10,21 @@ jobs:
   validate:
     name: Validate PHP, JS, Demo & Workflows
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: school_crm
+          MYSQL_USER: schoolcrm
+          MYSQL_PASSWORD: schoolcrm
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,6 +33,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
+          extensions: pdo_mysql, mbstring, curl, zip, gd, fileinfo, openssl
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -43,11 +59,12 @@ jobs:
           test -f Screenshots/survey-builder.png
           test -f Screenshots/survey-statistics.png
 
-      - name: Verify academic modules and schema are present
+      - name: Verify academic modules, installer and schema are present
         run: |
           set -e
           for f in \
             includes/school_helpers.php \
+            includes/setup_engine.php \
             admin/curriculums.php \
             admin/subjects.php \
             admin/parents.php \
@@ -60,12 +77,31 @@ jobs:
             admin/add_section.php \
             admin/add_ticket.php \
             admin/edit_student.php \
+            admin/download_backup.php \
+            admin/updates.php \
+            admin/update_check.php \
+            admin/includes/update_notifier.php \
+            includes/update_engine.php \
+            includes/report_card_helpers.php \
+            includes/report_card_view.php \
+            admin/report_card.php \
+            user/report_card.php \
+            assets/css/report-card.css \
+            tests/update_engine_test.php \
+            tests/report_card_test.php \
             user/results.php \
             user/attendance.php \
             user/fees.php \
             user/teaching.php \
             save_event.php \
+            install.php \
+            .env.example \
+            DEPLOYMENT.md \
             scripts/create_admin.php \
+            scripts/setup.php \
+            scripts/package_release.sh \
+            tests/setup_engine_test.php \
+            tests/installed_check.php \
             database/migrations/20270101_academic_crm_modules.sql \
             database/seeds/insert_common_classes.sql; do
             test -s "$f" || { echo "Missing required file: $f"; exit 1; }
@@ -77,6 +113,65 @@ jobs:
           done
           for label in "Students" "Teachers" "Parents" "Classes & Sections" "Curriculums" \
                        "Subjects" "Attendance" "Exams & Results" "Fees & Payments" \
-                       "Events & Calendar" "Reports & Analytics" "Audit Trail"; do
+                       "Events & Calendar" "Reports & Analytics" "Audit Trail" \
+                       "Report Cards" "System Updates"; do
             grep -q "$label" demo/app.js || { echo "Demo module label missing: $label"; exit 1; }
           done
+          grep -Fq 'RewriteRule ^(?:includes|database|scripts|backend|vendor|config|backups|logs' .htaccess
+          grep -Fq '.install\.lock' .htaccess
+          grep -Fq 'build-info.txt' scripts/package_release.sh
+          grep -Fq 'build-manifest.txt' scripts/package_release.sh
+          grep -Fq 'UPDATE_REPO' .env.example
+          bash -n scripts/package_release.sh
+          test -x scripts/package_release.sh
+
+      - name: Run offline engine checks
+        run: |
+          php tests/setup_engine_test.php
+          php tests/update_engine_test.php
+          php tests/report_card_test.php
+
+      - name: Test one-step installer against MySQL
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: school_crm
+          DB_USER: schoolcrm
+          DB_PASS: schoolcrm
+          ADMIN_USERNAME: ciadmin
+          ADMIN_EMAIL: ciadmin@example.com
+          ADMIN_PASSWORD: CiSetupPassword123
+          APP_ENV: production
+          APP_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          # Before setup, /login.php should redirect to the one-time installer.
+          # Clear DB_* here so the server looks unconfigured even though this
+          # step exports database credentials for the installer test below.
+          env -u DB_HOST -u DB_PORT -u DB_NAME -u DB_USER -u DB_PASS -u APP_DEBUG -u APP_ENV -u BASE_URL \
+            php -S 127.0.0.1:8099 -t . > /tmp/php-ci-pre.log 2>&1 &
+          PRE_PID=$!
+          sleep 1
+          curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://127.0.0.1:8099/login.php > /tmp/preinstall.txt
+          kill "$PRE_PID" 2>/dev/null || true
+          wait "$PRE_PID" 2>/dev/null || true
+          cat /tmp/preinstall.txt
+          grep -q '302 http://127.0.0.1:8099/install.php' /tmp/preinstall.txt
+          php scripts/setup.php --no-interaction
+          test -s .env
+          test -s .install.lock
+          grep -q 'APP_INSTALLED="1"' .env
+          php tests/installed_check.php ciadmin
+          php -S 127.0.0.1:8099 -t . > /tmp/php-ci.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 1
+          curl -fsS -c /tmp/ci-cookies.txt -b /tmp/ci-cookies.txt -L \
+            -d 'username=ciadmin&password=CiSetupPassword123' \
+            -o /tmp/ci-login.html http://127.0.0.1:8099/login.php
+          grep -q 'Admin Dashboard' /tmp/ci-login.html
+          curl -fsS -o /tmp/ci-install.html http://127.0.0.1:8099/install.php
+          grep -q 'already installed' /tmp/ci-install.html
+          curl -fsS -b /tmp/ci-cookies.txt -o /tmp/ci-report-card.html http://127.0.0.1:8099/admin/report_card.php
+          grep -q 'Student Report Cards' /tmp/ci-report-card.html
+          echo "Installer, report card and login integration test passed."

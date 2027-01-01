@@ -14,12 +14,16 @@ api/*/error_log
 backups/
 uploads/
 _site/
+dist/
 
 # Secrets & local environment config
 .env
 .env.*
 !.env.example
+.install.lock
 includes/config.php
+includes/build-info.txt
+includes/build-manifest.txt
 
 # Dependencies & caches
 vendor/

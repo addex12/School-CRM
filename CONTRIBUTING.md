@@ -35,26 +35,65 @@ find assets style backend -name "*.js" -not -path "*/node_modules/*" -print0 | x
 test -s demo/index.html
 test -s demo/app.js
 test -s demo/styles.css
+
+# 4. Installer/update helpers and release script
+php tests/setup_engine_test.php
+php tests/update_engine_test.php
+php tests/report_card_test.php
+bash -n scripts/package_release.sh
 ```
 
 ### Database setup for new modules
 
-Fresh installs can import `db.sql` directly. Existing installations should run the migration and seed data for the academic modules:
+The simplest way to set up a database locally is the shared installer. It writes `.env`, imports `db.sql` on an empty database, applies the academic migration and seed, creates the administrator and locks the web installer:
 
 ```bash
-mysql -u root -p school_crm < database/migrations/20270101_academic_crm_modules.sql
-mysql -u root -p school_crm < database/seeds/insert_common_classes.sql
+php scripts/setup.php
 ```
 
-The migration is idempotent (safe to re-run). Configure the connection with environment variables (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `BASE_URL`, `APP_DEBUG`) instead of editing credentials into `includes/config.php`.
-
-`db.sql` intentionally contains no user accounts. Bootstrap the first administrator with:
+You can also configure manually: copy [.env.example](.env.example) to `.env`, fill in `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `BASE_URL` (optional) and `APP_DEBUG=0`, then import `db.sql` and create the admin:
 
 ```bash
+cp .env.example .env
+mysql -u root -p school_crm < db.sql
 php scripts/create_admin.php admin admin@example.org 'ChooseAStrongPassword'
 ```
 
-Never commit real credentials or a pre-hashed production admin password.
+Existing installations apply the idempotent migration + seed with:
+
+```bash
+php scripts/setup.php --upgrade-only
+```
+
+Environment variables set by the server override `.env`; never edit production credentials into tracked files. `db.sql` intentionally contains no user accounts.
+
+Never commit `.env`, `.install.lock`, real credentials or a pre-hashed production admin password. `includes/build-info.txt` and `includes/build-manifest.txt` are generated locally and by release bundles; do not commit them either.
+
+### Automatic updates and report cards
+
+- **Migrations must stay idempotent.** The one-click updater runs every SQL file in `database/migrations/` (then the seed) on each update. Use `CREATE TABLE IF NOT EXISTS`, conditional `ALTER` statements and `INSERT IGNORE`; ship new schema changes as a new migration file rather than editing `db.sql` only.
+- **Version tracking uses Git commits, not manual version bumps.** `scripts/package_release.sh` embeds the commit metadata in `includes/build-info.txt` and the installed file list in `includes/build-manifest.txt`. The updater compares the installed commit with the latest commit on `UPDATE_BRANCH` (default `develop`) and uses the manifest to remove files deleted from the repository.
+- **Preserve runtime paths.** When changing the update exclusions, keep `.env`, `.install.lock`, `uploads/`, `backups/`, `logs/`, `vendor` runtime data and generated build metadata out of file replacement/deletion.
+- **Admin-only update actions.** Update checks are cached (`UPDATE_CHECK_INTERVAL`, default 30 minutes) and update POSTs require an admin session plus CSRF token. Do not expose update endpoints to non-admin roles.
+- **Report card module.** `includes/report_card_helpers.php` aggregates marks/progress/attendance analysis and `includes/report_card_view.php` renders the shared view; `admin/report_card.php` is the admin page and `user/report_card.php` handles teacher/student/parent access. Keep access scoping intact (teachers: assigned classes; parents: linked children; students: self).
+- **Demo parity.** When adding a module, mirror it in `demo/app.js` and update the CI label checks.
+
+### Installer and hosting changes
+
+The hosting flow has three parts that must stay in sync:
+
+- `install.php` — one-time web installer (requires an empty database and locks itself with `.install.lock`).
+- `scripts/setup.php` — CLI installer/upgrader (`--no-interaction`, `--force`, `--upgrade-only`).
+- `includes/setup_engine.php` — shared requirements, SQL import, admin creation and `.env` writing logic.
+
+When changing setup or hosting behaviour:
+
+1. Keep both web and CLI flows using the shared engine.
+2. Preserve the lock check (`schoolSetupIsLocked`) so `install.php` cannot be re-run on a live site.
+3. Keep `.htaccess` blocking `includes/`, `database/`, `scripts/`, `vendor/`, `config/`, `backups/`, `logs/`, `.env*` and `.install.lock`.
+4. Keep `scripts/package_release.sh` excluding development/demo files while retaining `vendor/`, database files, docs and installer files.
+5. Update [DEPLOYMENT.md](DEPLOYMENT.md), [README.md](README.md) and the hosted demo description when hosting steps change.
+6. Add or update checks in `tests/setup_engine_test.php` and `tests/update_engine_test.php`, and run them locally.
 
 ### Keeping the GitHub Pages demo in sync
 

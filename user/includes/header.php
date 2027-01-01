@@ -34,6 +34,7 @@ $headerRoleId = (int)($_SESSION['role_id'] ?? 0);
     <title>Survey System - <?= htmlspecialchars($pageTitle ?? 'Dashboard') ?></title>
     <link rel="stylesheet" href="../assets/css/style.css">
     <link rel="stylesheet" href="../assets/css/academic.css">
+    <link rel="stylesheet" href="../assets/css/report-card.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src=../includes/activity-tracker.js></script>
@@ -273,6 +274,9 @@ $headerRoleId = (int)($_SESSION['role_id'] ?? 0);
                 <a href="results.php" class="<?= $currentPage === 'results.php' ? 'active' : '' ?>">
                     <i class="fas fa-award"></i> Results
                 </a>
+                <a href="report_card.php" class="<?= $currentPage === 'report_card.php' ? 'active' : '' ?>">
+                    <i class="fas fa-file-alt"></i> Report Card
+                </a>
                 <a href="attendance.php" class="<?= $currentPage === 'attendance.php' ? 'active' : '' ?>">
                     <i class="fas fa-calendar-check"></i> Attendance
                 </a>
@@ -282,6 +286,9 @@ $headerRoleId = (int)($_SESSION['role_id'] ?? 0);
                 <?php elseif ($headerRoleId === 2): ?>
                 <a href="teaching.php" class="<?= $currentPage === 'teaching.php' ? 'active' : '' ?>">
                     <i class="fas fa-chalkboard-teacher"></i> Teaching
+                </a>
+                <a href="report_card.php" class="<?= $currentPage === 'report_card.php' ? 'active' : '' ?>">
+                    <i class="fas fa-file-alt"></i> Report Card
                 </a>
                 <?php endif; ?>
                 <a href="feedback.php" class="<?= $currentPage === 'feedback.php' ? 'active' : '' ?>">

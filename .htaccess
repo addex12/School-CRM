@@ -1,6 +1,9 @@
 # Optimize: Place HTTPS and typo-domain redirect rules BEFORE the main rewrite to index.php
 RewriteEngine On
 
+# Deny direct web access to internal application folders and deployment data
+RewriteRule ^(?:includes|database|scripts|backend|vendor|config|backups|logs|\.git)(?:/|$) - [F,L]
+
 # Redirect typo domain to correct domain immediately (before any other rewrite)
 RewriteCond %{HTTP_HOST} ^crm\.flipperschool\.com$ [NC]
 RewriteRule ^ https://crm.flipperschool.com%{REQUEST_URI} [L,R=301]
@@ -28,8 +31,8 @@ AddDefaultCharset UTF-8
     ExpiresByType image/* "access plus 1 year"
 </IfModule>
 
-# Protect sensitive files
-<FilesMatch "^(db\.php|config\.php|\.htaccess|\.env)$">
+# Protect sensitive files and deployment artifacts
+<FilesMatch "^(?:db\.php|config\.php|\.htaccess|\.env.*|\.install\.lock|composer\.(?:json|lock)|.*\.(?:sql|log|md|lock|sh|ya?ml|ini))$">
     Order allow,deny
     Deny from all
 </FilesMatch>

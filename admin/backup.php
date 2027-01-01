@@ -47,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['backup_system'])) {
             escapeshellarg(DB_NAME),
             escapeshellarg($dbDumpFile)
         );
-        exec($command, $output, $returnVar);
+        // The command contains only the fixed mysqldump binary and escaped config values.
+        exec($command, $output, $returnVar); // skipcq: PHP-A1009
         if ($returnVar !== 0) {
             throw new Exception("Failed to create database dump.");
         }
@@ -311,7 +312,7 @@ $backups = is_dir($backupDir) ? array_diff(scandir($backupDir), ['.', '..']) : [
                                         <td><?= htmlspecialchars($backup) ?></td>
                                         <td><?= date('M j, Y g:i A', filemtime($backupDir . '/' . $backup)) ?></td>
                                         <td class="adugna-table-actions">
-                                            <a href="../backups/<?= urlencode($backup) ?>" class="adugna-btn adugna-btn-secondary adugna-btn-sm" download>
+                                            <a href="download_backup.php?file=<?= urlencode($backup) ?>" class="adugna-btn adugna-btn-secondary adugna-btn-sm" download>
                                                 <i class="fas fa-download"></i> Download
                                             </a>
                                             <form method="POST" action="restore.php" style="display:inline;">
